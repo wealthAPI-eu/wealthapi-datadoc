@@ -1,7 +1,11 @@
 import { config } from "../config.js";
 import { logger } from "../util/logger.js";
-import { loggedFetch } from "../util/logged-fetch.js";
-import type { LoginResponse } from "./types.js";
+
+interface LoginResponse {
+  access_token: string;
+  expires_in: number;
+  username: string;
+}
 
 interface CachedToken {
   token: string;
@@ -27,21 +31,16 @@ export class AuthManager {
   }
 
   async getAdminToken(): Promise<string> {
-    // Bearer token supplied externally — caller is responsible for refresh
     if (this.bearerToken) {
       return this.bearerToken;
     }
 
     if (this.adminToken && Date.now() < this.adminToken.expiresAt - 60_000) {
-      logger.debug({
-        expiresIn: Math.round((this.adminToken.expiresAt - Date.now()) / 1000) + "s",
-      }, "Using cached admin token");
       return this.adminToken.token;
     }
 
     // Deduplicate concurrent login calls
     if (this.adminLoginPromise) {
-      logger.debug("Waiting for in-flight admin login");
       const cached = await this.adminLoginPromise;
       return cached.token;
     }
@@ -57,91 +56,79 @@ export class AuthManager {
   }
 
   private async performAdminLogin(): Promise<CachedToken> {
-    const res = await loggedFetch(`${config.apiBaseUrl}/v1/login`, {
+    const url = `${config.apiBaseUrl}/v1/login`;
+    logger.info(`→ POST ${url}`);
+
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: config.serviceEmail,
         password: config.servicePassword,
       }),
-      label: "admin-login",
     });
+    const text = await res.text();
+
+    logger.info(`← ${res.status} POST /v1/login (${text.length} bytes)`);
 
     if (!res.ok) {
-      throw new Error(`Admin login failed (${res.status}): ${res.text}`);
+      throw new Error(`Admin login failed (${res.status}): ${text}`);
     }
 
-    const data = res.json<LoginResponse>();
+    const data = JSON.parse(text) as LoginResponse;
     const expiresAt = Date.now() + data.expires_in * 1000;
 
-    logger.info({
-      username: data.username,
-      expiresIn: data.expires_in,
-    }, "Admin login successful");
+    logger.info({ username: data.username, expiresIn: data.expires_in }, "Admin login successful");
 
     return { token: data.access_token, expiresAt };
   }
 
   async impersonateUser(userId: number): Promise<string> {
-    // Check cache — only use if the token is a non-empty string
     const cached = this.userTokens.get(userId);
     if (cached && cached.token && Date.now() < cached.expiresAt - 60_000) {
-      logger.debug({ userId }, "Using cached token for user");
       this.currentUserId = userId;
       return cached.token;
     }
 
     const adminToken = await this.getAdminToken();
 
-    const res = await loggedFetch(
-      `${config.apiBaseUrl}/v1/users/${userId}/impersonate`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-          "Content-Type": "application/json",
-        },
-        label: `impersonate-user-${userId}`,
+    const url = `${config.apiBaseUrl}/v1/users/${userId}/impersonate`;
+    logger.info(`→ POST ${url}`);
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
       },
-    );
+    });
+    const text = await res.text();
+
+    logger.info(`← ${res.status} POST /v1/users/${userId}/impersonate (${text.length} bytes)`);
 
     if (!res.ok) {
-      throw new Error(`Impersonation failed for user ${userId} (${res.status}): ${res.text}`);
+      throw new Error(`Impersonation failed for user ${userId} (${res.status}): ${text}`);
     }
 
-    const data = res.json<Record<string, unknown>>();
+    const data = JSON.parse(text) as Record<string, unknown>;
 
-    // The API may return the token as "accessToken" (camelCase) or "access_token" (snake_case)
-    logger.debug({
-      userId,
-      fields: Object.keys(data),
-      hasAccessToken: "accessToken" in data,
-      hasAccess_token: "access_token" in data,
-      hasExpiration: "expiration" in data,
-    }, "Impersonation response fields");
-
+    // API may return "accessToken" (camelCase) or "access_token" (snake_case)
     const accessToken =
       (data.accessToken as string) ?? (data.access_token as string);
 
     if (!accessToken) {
-      logger.error({
-        userId,
-        fields: Object.keys(data),
-      }, "Impersonation response missing access token");
       throw new Error(
         `Impersonation response for user ${userId} did not contain an access token. ` +
           `Response fields: ${Object.keys(data).join(", ")}`,
       );
     }
 
-    // expiration: could be epoch seconds (absolute) or missing
+    // expiration: epoch seconds (absolute) or missing
     const rawExpiration = data.expiration as number | undefined;
     let expiresAt: number;
     if (rawExpiration && rawExpiration > 1_000_000_000) {
-      // Looks like an epoch timestamp in seconds
       expiresAt = rawExpiration * 1000;
     } else {
-      // Fallback: 1 hour from now
       expiresAt = Date.now() + 3600_000;
     }
 
@@ -155,17 +142,12 @@ export class AuthManager {
   }
 
   getCurrentUserToken(): string | null {
-    if (this.currentUserId === null) {
-      logger.debug("getCurrentUserToken: no current user");
-      return null;
-    }
+    if (this.currentUserId === null) return null;
+
     const cached = this.userTokens.get(this.currentUserId);
-    if (!cached || !cached.token) {
-      logger.warn({ userId: this.currentUserId }, "getCurrentUserToken: no valid cached token");
-      return null;
-    }
+    if (!cached || !cached.token) return null;
     if (Date.now() >= cached.expiresAt - 60_000) {
-      logger.warn({ userId: this.currentUserId }, "getCurrentUserToken: token expired");
+      logger.warn({ userId: this.currentUserId }, "User token expired");
       return null;
     }
     return cached.token;

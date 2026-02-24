@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
 
-// ApiClient.buildUrl is private — we test the URL construction logic
-// directly to ensure array params and optional params serialize correctly.
-
 function buildUrl(
   baseUrl: string,
   path: string,
