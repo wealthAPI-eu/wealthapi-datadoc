@@ -1,0 +1,41 @@
+{
+  "manifest_version": "0.2",
+  "name": "wealthapi-datadoc",
+  "version": "0.1.0",
+  "description": "MCP server for TWROR performance investigation on the Rentablo/wealthAPI platform",
+  "author": {
+    "name": "Belkacem Berchiche",
+    "email": "belkacem.berchiche@wealthapi.eu"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "build/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/build/index.js"
+      ],
+      "env": {
+        "BEARER_TOKEN": "${user_config.bearer_token}",
+        "RENTABLO_API_BASE_URL": "${user_config.api_base_url}"
+      }
+    }
+  },
+  "user_config": {
+    "bearer_token": {
+      "type": "string",
+      "title": "Bearer Token",
+      "description": "wealthAPI bearer token for authentication. Requires a user with ROLE_IMPERSONATE role.",
+      "sensitive": true,
+      "required": true
+    },
+    "api_base_url": {
+      "type": "string",
+      "title": "API Base URL",
+      "description": "wealthAPI base URL (e.g. https://sandbox.wealthapi.eu/api or https://www.wealthapi.eu/api)",
+      "required": true,
+      "default": "https://sandbox.wealthapi.eu/api"
+    }
+  },
+  "license": "MIT"
+}

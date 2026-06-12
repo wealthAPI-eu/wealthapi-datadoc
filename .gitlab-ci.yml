@@ -1,0 +1,15 @@
+default:
+  image: node:20
+
+stages:
+  - test
+
+build-and-test:
+  stage: test
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@9 --activate
+  script:
+    - pnpm install
+    - pnpm build
+    - pnpm test
