@@ -21,7 +21,6 @@ export function registerSessionTools(
     async ({ userId }) => {
       try {
         await auth.impersonateUser(userId);
-        client.resetCallCounter();
 
         logger.info({ userId }, "Investigation started");
 
@@ -29,7 +28,7 @@ export function registerSessionTools(
           content: [
             {
               type: "text" as const,
-              text: `Successfully impersonated user ${userId}. Investigation started.\n\nAPI call counter reset to 0 (limit: 50 per investigation).\nYou can now call list_accounts, get_investments, and other tools to investigate this user's portfolio.`,
+              text: `Successfully impersonated user ${userId}. Investigation started.\n\nYou can now call list_accounts, get_investments, and other tools to investigate this user's portfolio.`,
             },
           ],
         };
