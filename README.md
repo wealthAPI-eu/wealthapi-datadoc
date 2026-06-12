@@ -60,6 +60,32 @@ If the file doesn't exist, create it. Add the following (replace the placeholder
 
 Quit and reopen Claude Desktop. You should see a hammer icon in the chat input area -- click it to confirm the datadoc tools are listed.
 
+## Packaging as a Claude Desktop extension (.mcpb)
+
+Instead of editing `claude_desktop_config.json` by hand (steps 3-4 above), you can bundle the server into a single `.mcpb` file and install it with a couple of clicks. This is the easiest way to hand the server to teammates who don't want to touch JSON or run a build themselves -- the bundle embeds the compiled server and its dependencies, so the recipient only needs Claude Desktop.
+
+The repo ships a `manifest.json` that describes the server and the configuration it needs (bearer token and API base URL).
+
+### Build the bundle
+
+```bash
+pnpm build                       # compile TypeScript into build/
+npx @anthropic-ai/mcpb pack      # bundle manifest.json + build/ + node_modules into a .mcpb
+```
+
+This writes `wealthapi-datadoc.mcpb` in the project root. The file is git-ignored (it embeds `node_modules` and is large) -- distribute it directly via Slack or a shared drive rather than committing it.
+
+### Install in Claude Desktop
+
+1. Open Claude Desktop and go to **Settings -> Extensions**.
+2. Drag the `.mcpb` file onto the window, or click **Install extension** and pick the file.
+3. Claude Desktop reads `manifest.json` and prompts for the configuration it declares:
+   - **Bearer Token** -- your wealthAPI JWT (see step 2 above)
+   - **API Base URL** -- e.g. `https://sandbox.wealthapi.eu/api`
+4. Enable the extension. The datadoc tools appear under the hammer icon -- no manual config file or restart needed.
+
+To ship an update, re-run `pnpm build && npx @anthropic-ai/mcpb pack` and install the new `.mcpb` the same way.
+
 ## Usage
 
 Start a conversation with something like:
