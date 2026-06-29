@@ -20,15 +20,19 @@ export function registerSessionTools(
     },
     async ({ userId }) => {
       try {
-        await auth.impersonateUser(userId);
+        const result = await auth.impersonateUser(userId);
 
-        logger.info({ userId }, "Investigation started");
+        logger.info({ userId, directTokenMode: result.directTokenMode }, "Investigation started");
+
+        const message = result.directTokenMode
+          ? `Using bearer token directly for user ${userId} (impersonation not available). Investigation started.\n\nNote: You are authenticated as the token owner. Data access is limited to what this token's user can see.\n\nYou can now call list_accounts, get_investments, and other tools to investigate this user's portfolio.`
+          : `Successfully impersonated user ${userId}. Investigation started.\n\nYou can now call list_accounts, get_investments, and other tools to investigate this user's portfolio.`;
 
         return {
           content: [
             {
               type: "text" as const,
-              text: `Successfully impersonated user ${userId}. Investigation started.\n\nYou can now call list_accounts, get_investments, and other tools to investigate this user's portfolio.`,
+              text: message,
             },
           ],
         };
