@@ -1,5 +1,6 @@
 import { config } from "../config.js";
 import { logger } from "../util/logger.js";
+import { ImpersonationResult } from "./impersonation-result.js";
 
 interface LoginResponse {
   access_token: string;
@@ -9,7 +10,8 @@ interface LoginResponse {
 
 interface CachedToken {
   token: string;
-  expiresAt: number; // epoch ms
+  expiresAt: number;
+  directTokenMode: boolean;
 }
 
 export class AuthManager {
@@ -80,14 +82,14 @@ export class AuthManager {
 
     logger.info({ username: data.username, expiresIn: data.expires_in }, "Admin login successful");
 
-    return { token: data.access_token, expiresAt };
+    return { token: data.access_token, expiresAt, directTokenMode: false };
   }
 
-  async impersonateUser(userId: number): Promise<string> {
+  async impersonateUser(userId: number): Promise<ImpersonationResult> {
     const cached = this.userTokens.get(userId);
     if (cached && cached.token && Date.now() < cached.expiresAt - 60_000) {
       this.currentUserId = userId;
-      return cached.token;
+      return { token: cached.token, directTokenMode: cached.directTokenMode };
     }
 
     const adminToken = await this.getAdminToken();
@@ -107,6 +109,9 @@ export class AuthManager {
     logger.info(`← ${res.status} POST /v1/users/${userId}/impersonate (${text.length} bytes)`);
 
     if (!res.ok) {
+      if (res.status === 403 && this.bearerToken) {
+        return this.fallbackToDirectToken(userId);
+      }
       throw new Error(`Impersonation failed for user ${userId} (${res.status}): ${text}`);
     }
 
@@ -132,13 +137,13 @@ export class AuthManager {
       expiresAt = Date.now() + 3600_000;
     }
 
-    const tokenEntry: CachedToken = { token: accessToken, expiresAt };
+    const tokenEntry: CachedToken = { token: accessToken, expiresAt, directTokenMode: false };
     this.userTokens.set(userId, tokenEntry);
     this.currentUserId = userId;
 
     logger.info({ userId, name: data.name as string }, "Impersonation successful");
 
-    return accessToken;
+    return { token: accessToken, directTokenMode: false };
   }
 
   getCurrentUserToken(): string | null {
@@ -151,6 +156,14 @@ export class AuthManager {
       return null;
     }
     return cached.token;
+  }
+
+  private fallbackToDirectToken(userId: number): ImpersonationResult {
+    logger.warn({ userId }, "Impersonation returned 403, falling back to direct token mode");
+    const expiresAt = Date.now() + 3600_000;
+    this.userTokens.set(userId, { token: this.bearerToken!, expiresAt, directTokenMode: true });
+    this.currentUserId = userId;
+    return { token: this.bearerToken!, directTokenMode: true };
   }
 
   invalidateAdminToken(): void {
