@@ -8,6 +8,9 @@ import { logger } from "./util/logger.js";
 import { registerSessionTools } from "./tools/session.js";
 import { registerAccountTools } from "./tools/accounts.js";
 import { registerInvestmentTools } from "./tools/investments.js";
+import { registerBookingTools } from "./tools/bookings.js";
+import { registerQuoteTools } from "./tools/quotes.js";
+import { registerFundTools } from "./tools/funds.js";
 
 const INSTRUCTIONS = `You are a TWROR (time-weighted rate of return) performance investigator for the Rentablo/wealthAPI platform. Support staff will give you a user ID and describe a performance anomaly. Your job is to find the root cause and explain it clearly.
 
@@ -108,6 +111,9 @@ async function main(): Promise<void> {
   registerSessionTools(server, client, auth);
   registerAccountTools(server, client);
   registerInvestmentTools(server, client);
+  registerBookingTools(server, client);
+  registerQuoteTools(server, client);
+  registerFundTools(server, client);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
