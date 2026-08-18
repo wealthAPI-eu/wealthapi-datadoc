@@ -16,18 +16,26 @@
         "${__dirname}/build/index.js"
       ],
       "env": {
+        "API_TOKEN": "${user_config.api_token}",
         "BEARER_TOKEN": "${user_config.bearer_token}",
         "RENTABLO_API_BASE_URL": "${user_config.api_base_url}"
       }
     }
   },
   "user_config": {
+    "api_token": {
+      "type": "string",
+      "title": "API Token",
+      "description": "Static wealthAPI API token. Long-lived alternative to the bearer token; impersonates users via the X-On-Behalf-Of-User header. Takes precedence over the bearer token when both are set. Provide this or a bearer token.",
+      "sensitive": true,
+      "required": false
+    },
     "bearer_token": {
       "type": "string",
       "title": "Bearer Token",
-      "description": "wealthAPI bearer token for authentication. Requires a user with ROLE_IMPERSONATE role.",
+      "description": "wealthAPI bearer token (JWT) for authentication. Requires a user with ROLE_IMPERSONATE role. Provide this or an API token.",
       "sensitive": true,
-      "required": true
+      "required": false
     },
     "api_base_url": {
       "type": "string",

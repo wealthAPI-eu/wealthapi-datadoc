@@ -45,6 +45,9 @@ export class ApiClient {
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
     }
+    if (!options.useAdminToken) {
+      Object.assign(headers, this.auth.getImpersonationHeaders());
+    }
 
     const fetchInit: RequestInit = { method, headers };
     if (options.body !== undefined) {

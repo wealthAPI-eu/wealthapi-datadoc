@@ -14,16 +14,29 @@ interface CachedToken {
   directTokenMode: boolean;
 }
 
+const API_TOKEN_PREFIX = "wapi_key_";
+
 export class AuthManager {
   private adminToken: CachedToken | null = null;
   private userTokens = new Map<number, CachedToken>();
   private currentUserId: number | null = null;
   private adminLoginPromise: Promise<CachedToken> | null = null;
+  private apiToken: string | null;
   private bearerToken: string | null;
 
   constructor() {
+    this.apiToken = config.apiToken;
     this.bearerToken = config.bearerToken;
-    if (this.bearerToken) {
+    if (this.apiToken) {
+      if (!this.apiToken.startsWith(API_TOKEN_PREFIX)) {
+        logger.warn(
+          `API_TOKEN does not start with "${API_TOKEN_PREFIX}" — check that a wealthAPI API token (not a bearer JWT) was provided.`
+        );
+      }
+      logger.info(
+        "Using API token for authentication (impersonation via X-On-Behalf-Of-User header)"
+      );
+    } else if (this.bearerToken) {
       logger.info("Using bearer token for authentication");
     }
   }
@@ -33,6 +46,10 @@ export class AuthManager {
   }
 
   async getAdminToken(): Promise<string> {
+    if (this.apiToken) {
+      return this.apiToken;
+    }
+
     if (this.bearerToken) {
       return this.bearerToken;
     }
@@ -86,6 +103,12 @@ export class AuthManager {
   }
 
   async impersonateUser(userId: number): Promise<ImpersonationResult> {
+    if (this.apiToken) {
+      this.currentUserId = userId;
+      logger.info({ userId }, "Impersonating via API token (X-On-Behalf-Of-User)");
+      return { token: this.apiToken, directTokenMode: false };
+    }
+
     const cached = this.userTokens.get(userId);
     if (cached && cached.token && Date.now() < cached.expiresAt - 60_000) {
       this.currentUserId = userId;
@@ -149,6 +172,8 @@ export class AuthManager {
   getCurrentUserToken(): string | null {
     if (this.currentUserId === null) return null;
 
+    if (this.apiToken) return this.apiToken;
+
     const cached = this.userTokens.get(this.currentUserId);
     if (!cached || !cached.token) return null;
     if (Date.now() >= cached.expiresAt - 60_000) {
@@ -164,6 +189,13 @@ export class AuthManager {
     this.userTokens.set(userId, { token: this.bearerToken!, expiresAt, directTokenMode: true });
     this.currentUserId = userId;
     return { token: this.bearerToken!, directTokenMode: true };
+  }
+
+  getImpersonationHeaders(): Record<string, string> {
+    if (this.apiToken && this.currentUserId !== null) {
+      return { "X-On-Behalf-Of-User": String(this.currentUserId) };
+    }
+    return {};
   }
 
   invalidateAdminToken(): void {
