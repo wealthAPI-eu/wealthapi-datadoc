@@ -27,6 +27,8 @@ pnpm build
 
 Login with a user that has the `ROLE_IMPERSONATE` role and get a JWT. This token authenticates the server against the wealthAPI backend. You do **not** need a username or password. Note that the token expires and will need to be refreshed periodically.
 
+**Alternative: static API token.** Instead of a JWT, you can set `API_TOKEN` to a long-lived API token. It is sent as a bearer token like the JWT, but it does not expire and it impersonates users via an `X-On-Behalf-Of-User` header rather than the `/impersonate` endpoint. When set, `API_TOKEN` takes precedence over `BEARER_TOKEN` and the service-account login (`SUPPORT_USER_EMAIL` / `SUPPORT_USER_PASSWORD`).
+
 ### 3. Add to Claude Desktop
 
 Open your Claude Desktop configuration file:
