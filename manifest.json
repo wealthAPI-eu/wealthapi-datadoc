@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.2",
   "name": "wealthapi-datadoc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for TWROR performance investigation on the Rentablo/wealthAPI platform",
   "author": {
     "name": "Belkacem Berchiche",
@@ -26,7 +26,7 @@
     "api_token": {
       "type": "string",
       "title": "API Token",
-      "description": "Static wealthAPI API token. Long-lived alternative to the bearer token; impersonates users via the X-On-Behalf-Of-User header. Takes precedence over the bearer token when both are set. Provide this or a bearer token.",
+      "description": "Your personal wealthAPI API token (wapi_key_...), created in Settings -> API access with the permissions accounts:read, investments:read, transactions:read. Impersonates users via the X-On-Behalf-Of-User header; each customer needs an impersonation grant on this token. Takes precedence over the bearer token when both are set. Provide this or a bearer token.",
       "sensitive": true,
       "required": false
     },
@@ -40,9 +40,9 @@
     "api_base_url": {
       "type": "string",
       "title": "API Base URL",
-      "description": "wealthAPI base URL (e.g. https://sandbox.wealthapi.eu/api or https://www.wealthapi.eu/api)",
+      "description": "wealthAPI base URL: https://wealthapi.eu/api (production) or https://sandbox.wealthapi.eu/api (sandbox). Do not use www.wealthapi.eu — the redirect drops the Authorization header.",
       "required": true,
-      "default": "https://sandbox.wealthapi.eu/api"
+      "default": "https://wealthapi.eu/api"
     }
   },
   "license": "MIT"
