@@ -360,6 +360,25 @@ export interface Fund {
   fundHouseCompany?: string;
 }
 
+export interface UserProfile {
+  id?: number;
+  userId?: number;
+  reportingCurrency?: string;
+  investmentReportFrequency?: number;
+  investmentVisibility?: string;
+  isTrackingEnabled?: boolean;
+  emailNotification?: boolean;
+}
+
+export interface CustomProperty {
+  key: string;
+  value?: Record<string, unknown>;
+}
+
+export interface CustomPropertyList {
+  customProperties: CustomProperty[];
+}
+
 export interface PagingInfo {
   page: number;
   perPage: number;
