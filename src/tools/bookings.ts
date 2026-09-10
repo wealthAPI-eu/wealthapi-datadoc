@@ -31,7 +31,9 @@ export function formatSplitExecution(se: SplitExecution, b: Booking): string {
 
 export function formatBooking(b: Booking): { line: string; splitLines: string[] } {
   const parts = [
-    `[${b.type.toUpperCase()}] ${formatDate(b.valueDate ?? "")}`,
+    `[${b.type.toUpperCase()}] #${b.id}`,
+    `value ${formatDate(b.valueDate ?? "")}`,
+    `bank ${formatDate(b.bankBookingDate ?? "")}`,
   ];
 
   if (b.investment) {
@@ -41,8 +43,9 @@ export function formatBooking(b: Booking): { line: string; splitLines: string[] 
   if (b.numberOfLots !== undefined) parts.push(`Lots: ${b.numberOfLots}`);
   if (b.securityPrice !== undefined) parts.push(`Price: ${b.securityPrice}`);
   if (b.amount !== undefined) parts.push(`Amount: ${formatCurrency(b.amount)}`);
-  if (b.taxAmount) parts.push(`Tax: ${formatCurrency(b.taxAmount)}`);
-  if (b.commission) parts.push(`Commission: ${formatCurrency(b.commission)}`);
+  if (b.exchangeRate !== undefined) parts.push(`FX: ${b.exchangeRate}`);
+  if (b.taxAmount !== undefined) parts.push(`Tax: ${formatCurrency(b.taxAmount)}`);
+  if (b.commission !== undefined) parts.push(`Commission: ${formatCurrency(b.commission)}`);
 
   if (b.dataSource) parts.push(`Source: ${b.dataSource}`);
   if (b.dataConsistencyStatus) parts.push(`Status: ${b.dataConsistencyStatus}`);
@@ -112,7 +115,7 @@ export function registerBookingTools(
     "list_bookings",
     {
       description:
-        "List bookings (buy, sell, split, dividend, etc.) for the user's investments. Essential for investigating data quality issues. Check 'dataConsistencyStatus' and 'dataSource' on each booking. Use DEPOT IDs (type '01_depot'), not cash account IDs.",
+        "List bookings (buy, sell, split, dividend, etc.) for the user's investments. Essential for investigating data quality issues. Every row starts with the booking id, which is what a customer must be told to remove. Each row carries two dates: 'value' is the value date, 'bank' is the bank booking date — a customer usually quotes the second one, so check both before concluding a booking is missing. Check 'dataConsistencyStatus' and 'dataSource' on each booking. Use DEPOT IDs (type '01_depot'), not cash account IDs.",
       inputSchema: {
         accountId: z.array(z.number()).optional().describe("Depot ID(s) (type '01_depot') to filter bookings"),
         investmentId: z.array(z.number()).optional().describe("Filter by investment ID(s)"),
@@ -237,7 +240,7 @@ export function registerBookingTools(
     "list_transactions",
     {
       description:
-        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
+        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Both the value date and the bank booking date are shown — get_account_balances accumulates on the bank booking date, so compare against that column. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
       inputSchema: {
         accountId: z.array(z.number()).optional().describe("Cash account ID(s) (type '02_cash')"),
         depotId: z.array(z.number()).optional().describe("Depot ID(s) (type '01_depot') — finds transactions for all investments in these depots"),
@@ -271,10 +274,11 @@ export function registerBookingTools(
           };
         }
 
-        const headers = ["ID", "Date", "Type", "Amount", "Currency", "Counterpart", "Purpose"];
+        const headers = ["ID", "Value Date", "Bank Booking", "Type", "Amount", "Currency", "Counterpart", "Purpose"];
         const rows = transactions.map((t) => [
           String(t.id),
           formatDate(t.valueDate ?? ""),
+          formatDate(t.bankBookingDate ?? ""),
           t.type ?? "N/A",
           t.amount !== undefined ? formatCurrency(t.amount, t.currency) : "N/A",
           t.currency ?? "N/A",

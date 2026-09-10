@@ -64,4 +64,36 @@ describe("formatBooking", () => {
   it("emits no split lines when the booking carries no splits", () => {
     expect(formatBooking(atosBuy).splitLines).toEqual([]);
   });
+
+  it("prints the booking id so a customer can be told which row to remove", () => {
+    expect(formatBooking(atosBuy).line).toContain("#998877");
+  });
+
+  it("prints both the value date and the bank booking date", () => {
+    const { line } = formatBooking({ ...atosBuy, bankBookingDate: "2024-12-18T00:00:00Z" });
+    expect(line).toContain("value 2021-01-04");
+    expect(line).toContain("bank 2024-12-18");
+  });
+
+  it("prints N/A for the bank booking date when the API sends none", () => {
+    expect(formatBooking(atosBuy).line).toContain("bank N/A");
+  });
+
+  it("prints the exchange rate so a currency effect is not read as an error", () => {
+    expect(formatBooking({ ...atosBuy, exchangeRate: 1.0832 }).line).toContain("FX: 1.0832");
+  });
+
+  it("prints a zero tax amount rather than suppressing it", () => {
+    expect(formatBooking({ ...atosBuy, taxAmount: 0 }).line).toContain("Tax: 0.00 EUR");
+  });
+
+  it("prints a zero commission rather than suppressing it", () => {
+    expect(formatBooking({ ...atosBuy, commission: 0 }).line).toContain("Commission: 0.00 EUR");
+  });
+
+  it("omits tax and commission when the API sends neither", () => {
+    const { line } = formatBooking(atosBuy);
+    expect(line).not.toContain("Tax:");
+    expect(line).not.toContain("Commission:");
+  });
 });
