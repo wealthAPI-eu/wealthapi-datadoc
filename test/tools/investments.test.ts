@@ -1,0 +1,125 @@
+import { describe, it, expect } from "vitest";
+import {
+  holdingRow,
+  reconciliationRow,
+  detectReconciliationFlags,
+} from "../../src/tools/investments.js";
+import type { InvestmentV2 } from "../../src/api/types.js";
+
+const diginex: InvestmentV2 = {
+  id: 22083438,
+  name: "DIGINEX",
+  isin: "VGG2118M1096",
+  type: "11_stock",
+  currency: "EUR",
+  quoteNotation: "NOMINAL",
+  numberOfLots: 2108,
+  numberOfLotsFromBank: 2108,
+  purchasePrice: 0.456,
+  purchasePriceFromBank: 7.602424,
+  purchaseValue: 961.25,
+  quoteAndValuation: {
+    quote: { last: 0 },
+    currentMarketValue: 961.25,
+    returnOnInvestmentInPercent: 0,
+  },
+};
+
+const healthy: InvestmentV2 = {
+  id: 22537318,
+  name: "Voestalpine",
+  isin: "AT0000937503",
+  type: "11_stock",
+  currency: "EUR",
+  quoteNotation: "NOMINAL",
+  numberOfLots: 178,
+  numberOfLotsFromBank: 178,
+  purchasePrice: 151.25,
+  purchasePriceFromBank: 150.43,
+};
+
+const manual: InvestmentV2 = {
+  id: 999,
+  name: "Manually entered",
+  type: "11_stock",
+  currency: "EUR",
+  numberOfLots: 10,
+  purchasePrice: 5,
+};
+
+describe("holdingRow", () => {
+  it("prints purchaseValue alongside market value", () => {
+    expect(holdingRow(diginex)).toContain("961.25 EUR");
+  });
+
+  it("prints quoteNotation so the caller does not guess it from the type", () => {
+    expect(holdingRow(diginex)[4]).toBe("NOMINAL");
+  });
+
+  it("renders an em dash when quoteNotation is absent", () => {
+    expect(holdingRow(manual)[4]).toBe("—");
+  });
+});
+
+describe("reconciliationRow", () => {
+  it("renders the bank lots and price next to ours", () => {
+    expect(reconciliationRow(diginex)).toEqual([
+      "22083438", "DIGINEX", "2108", "2108", "1.0000", "0.456", "7.602424", "16.6720",
+    ]);
+  });
+
+  it("renders empty as empty rather than 0 when the bank delivered nothing", () => {
+    const row = reconciliationRow(manual);
+    expect(row[3]).toBe("—");
+    expect(row[4]).toBe("—");
+  });
+
+  it("renders a real zero from the bank as 0", () => {
+    const row = reconciliationRow({ ...manual, numberOfLotsFromBank: 0 });
+    expect(row[3]).toBe("0");
+  });
+});
+
+describe("detectReconciliationFlags", () => {
+  it("flags a collapsed cost basis when lots reconcile but price does not", () => {
+    const flags = detectReconciliationFlags(diginex);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toContain("COST BASIS SUSPECT");
+  });
+
+  it("raises nothing for a position that reconciles on both", () => {
+    expect(detectReconciliationFlags(healthy)).toEqual([]);
+  });
+
+  it("flags a holding mismatch when the lot counts disagree", () => {
+    const flags = detectReconciliationFlags({ ...healthy, numberOfLotsFromBank: 89 });
+    expect(flags[0]).toContain("HOLDING MISMATCH");
+  });
+
+  it("reports only the holding mismatch when both ratios deviate", () => {
+    const flags = detectReconciliationFlags({ ...diginex, numberOfLotsFromBank: 1054 });
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toContain("HOLDING MISMATCH");
+  });
+
+  it("raises nothing when the bank delivered no values to compare", () => {
+    expect(detectReconciliationFlags(manual)).toEqual([]);
+  });
+
+  it("flags a purchase price of 0 against a bank price on a live holding", () => {
+    const flags = detectReconciliationFlags({ ...diginex, purchasePrice: 0 });
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toContain("COST BASIS SUSPECT");
+    expect(flags[0]).toContain("collapsed entirely");
+  });
+
+  it("raises nothing for a purchase price of 0 on a closed position", () => {
+    const closed = {
+      ...diginex,
+      numberOfLots: 0,
+      numberOfLotsFromBank: 0,
+      purchasePrice: 0,
+    };
+    expect(detectReconciliationFlags(closed)).toEqual([]);
+  });
+});

@@ -1,8 +1,105 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
-import type { PageableInvestmentV2List, PageableInvestmentList } from "../api/types.js";
+import type { InvestmentV2, PageableInvestmentV2List, PageableInvestmentList } from "../api/types.js";
 import { formatCurrency, formatPercent, formatTable } from "../util/format.js";
+
+const HOLDING_HEADERS = [
+  "ID", "Name", "ISIN", "Type", "Notation", "Lots", "Quote",
+  "Market Value", "Purchase Value", "P&L %", "Currency",
+];
+
+const RECONCILIATION_HEADERS = [
+  "ID", "Name", "Lots", "Lots (bank)", "Lots ratio",
+  "Purch. Price", "Price (bank)", "Price ratio",
+];
+
+const EMPTY = "—";
+
+function emptyOrValue(value?: number): string {
+  return value === undefined || value === null ? EMPTY : String(value);
+}
+
+function bankRatio(ours?: number, fromBank?: number): string {
+  if (ours === undefined || ours === null) return EMPTY;
+  if (fromBank === undefined || fromBank === null) return EMPTY;
+  if (ours === 0) return EMPTY;
+  return (fromBank / ours).toFixed(4);
+}
+
+function isDeviating(ratio: string, tolerance: number): boolean {
+  if (ratio === EMPTY) return false;
+  return Math.abs(Number(ratio) - 1) > tolerance;
+}
+
+function hasCollapsedCostBasis(inv: InvestmentV2): boolean {
+  if (!inv.numberOfLots || inv.numberOfLots <= 0) return false;
+  if (inv.purchasePrice !== 0) return false;
+  return Boolean(inv.purchasePriceFromBank);
+}
+
+export function holdingRow(inv: InvestmentV2): string[] {
+  const qv = inv.quoteAndValuation;
+  return [
+    String(inv.id),
+    (inv.name ?? "N/A").slice(0, 40),
+    inv.isin ?? "N/A",
+    inv.type ?? "N/A",
+    inv.quoteNotation ?? EMPTY,
+    emptyOrValue(inv.numberOfLots),
+    emptyOrValue(qv?.quote?.last),
+    qv?.currentMarketValue !== undefined
+      ? formatCurrency(qv.currentMarketValue, inv.currency)
+      : EMPTY,
+    inv.purchaseValue !== undefined
+      ? formatCurrency(inv.purchaseValue, inv.currency)
+      : EMPTY,
+    qv?.returnOnInvestmentInPercent !== undefined
+      ? formatPercent(qv.returnOnInvestmentInPercent * 100)
+      : EMPTY,
+    inv.currency ?? "N/A",
+  ];
+}
+
+export function reconciliationRow(inv: InvestmentV2): string[] {
+  return [
+    String(inv.id),
+    (inv.name ?? "N/A").slice(0, 40),
+    emptyOrValue(inv.numberOfLots),
+    emptyOrValue(inv.numberOfLotsFromBank),
+    bankRatio(inv.numberOfLots, inv.numberOfLotsFromBank),
+    emptyOrValue(inv.purchasePrice),
+    emptyOrValue(inv.purchasePriceFromBank),
+    bankRatio(inv.purchasePrice, inv.purchasePriceFromBank),
+  ];
+}
+
+export function detectReconciliationFlags(inv: InvestmentV2): string[] {
+  const lotsRatio = bankRatio(inv.numberOfLots, inv.numberOfLotsFromBank);
+  const priceRatio = bankRatio(inv.purchasePrice, inv.purchasePriceFromBank);
+  const label = `"${inv.name ?? inv.id}" (${inv.isin ?? "no ISIN"})`;
+  const flags: string[] = [];
+
+  if (isDeviating(lotsRatio, 0.001)) {
+    flags.push(
+      `⚠ HOLDING MISMATCH: ${label} holds ${inv.numberOfLots} lots but the bank reports ${inv.numberOfLotsFromBank} (ratio ${lotsRatio}). The booking history does not reconcile with the bank position.`
+    );
+  }
+
+  if (!isDeviating(lotsRatio, 0.001) && isDeviating(priceRatio, 0.05)) {
+    flags.push(
+      `⚠ COST BASIS SUSPECT: ${label} reconciles on lots but the purchase price is ${inv.purchasePrice} against the bank's ${inv.purchasePriceFromBank} (ratio ${priceRatio}). The holding is intact; the cost basis is not.`
+    );
+  }
+
+  if (!isDeviating(lotsRatio, 0.001) && hasCollapsedCostBasis(inv)) {
+    flags.push(
+      `⚠ COST BASIS SUSPECT: ${label} still holds ${inv.numberOfLots} lots but its purchase price is 0 against the bank's ${inv.purchasePriceFromBank}. The cost basis has collapsed entirely, so no ratio can be shown.`
+    );
+  }
+
+  return flags;
+}
 
 export function registerInvestmentTools(
   server: McpServer,
@@ -12,7 +109,7 @@ export function registerInvestmentTools(
     "get_investments",
     {
       description:
-        "List all investments (holdings) for the user. Shows name, ISIN, type, number of lots, market value, and gain/loss. Pay attention to the 'type' field — especially '31_bond' which affects how quotes are interpreted.",
+        "List all investments (holdings) for the user. Shows name, ISIN, type, quote notation, lots, quote, market value, purchase value and gain/loss, plus a bank reconciliation table comparing our lots and purchase price against the values the bank delivered. Use 'Notation' (not the type field) to decide whether a quote is a percentage of nominal. A lots ratio of 1 with a deviating price ratio means the holding reconciles but the cost basis is broken.",
       inputSchema: {
         depotId: z.array(z.number()).optional().describe("Filter by depot ID(s)"),
         includeHistoric: z.boolean().default(false).describe("Include sold (historic) positions"),
@@ -41,12 +138,9 @@ export function registerInvestmentTools(
 
         const flags: string[] = [];
 
-        const headers = ["ID", "Name", "ISIN", "Type", "Lots", "Quote", "Market Value", "P&L %", "Currency"];
-        const rows = investments.map((inv) => {
-          const qv = inv.quoteAndValuation;
-          const quote = qv?.quote?.last;
-          const marketValue = qv?.currentMarketValue;
-          const plPercent = qv?.returnOnInvestmentInPercent;
+        for (const inv of investments) {
+          const quote = inv.quoteAndValuation?.quote?.last;
+          const plPercent = inv.quoteAndValuation?.returnOnInvestmentInPercent;
 
           if (inv.type === "31_bond" && quote !== undefined && quote > 1000) {
             flags.push(
@@ -60,27 +154,18 @@ export function registerInvestmentTools(
             );
           }
 
-          return [
-            String(inv.id),
-            (inv.name ?? "N/A").slice(0, 40),
-            inv.isin ?? "N/A",
-            inv.type ?? "N/A",
-            inv.numberOfLots !== undefined ? String(inv.numberOfLots) : "N/A",
-            quote !== undefined ? String(quote) : "N/A",
-            marketValue !== undefined
-              ? formatCurrency(marketValue, inv.currency)
-              : "N/A",
-            plPercent !== undefined
-              ? formatPercent(plPercent * 100)
-              : "N/A",
-            inv.currency ?? "N/A",
-          ];
-        });
+          flags.push(...detectReconciliationFlags(inv));
+        }
 
         const lines = [
           `Found ${investments.length} investment(s):`,
           "",
-          formatTable(headers, rows),
+          formatTable(HOLDING_HEADERS, investments.map(holdingRow)),
+          "",
+          "--- BANK RECONCILIATION ---",
+          `Ratios are bank value / our value. ${EMPTY} means the bank delivered no value, which is normal for manual depots and is not a fault.`,
+          "",
+          formatTable(RECONCILIATION_HEADERS, investments.map(reconciliationRow)),
         ];
 
         if (flags.length > 0) {
