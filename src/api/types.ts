@@ -73,9 +73,12 @@ export interface InvestmentV2 {
   type: string;
   literalType?: string;
   currency: string;
+  quoteNotation?: string;
   numberOfLots?: number;
+  numberOfLotsFromBank?: number;
   purchasePrice?: number;
   purchasePriceAC?: number;
+  purchasePriceFromBank?: number;
   purchaseValue?: number;
   purchaseValueAC?: number;
   exchangeRate?: number;
