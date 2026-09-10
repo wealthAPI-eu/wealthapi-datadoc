@@ -13,6 +13,7 @@ import { registerQuoteTools } from "./tools/quotes.js";
 import { registerFundTools } from "./tools/funds.js";
 import { registerPerformanceTools } from "./tools/performance.js";
 import { registerDividendTools } from "./tools/dividends.js";
+import { registerUserTools } from "./tools/users.js";
 
 const INSTRUCTIONS = `You are a TWROR (time-weighted rate of return) performance investigator for the Rentablo/wealthAPI platform. Support staff will give you a user ID and describe a performance anomaly. Your job is to find the root cause and explain it clearly.
 
@@ -86,6 +87,7 @@ Detection:
 6. Large cash flows: big dividends or large buy/sell can shift the TWROR denominator.
 7. Zero-value transitions: TWROR freezes when portfolio goes to 0 lots and jumps on rebuy.
 8. Book-in/book-out entries using entryQuote instead of market price.
+9. Server-side user settings: call get_user_settings. A reporting currency or a budget month that does not start on the 1st changes the figures the user sees while the underlying data is correct. Rule this out before reporting a budget, tax or allowance case as a defect.
 
 ## Explanation Style
 - Use concrete numbers: "Your fund dropped from 45.20 EUR to 38.10 EUR between Jan 10-15, a 15.7% decline."
@@ -118,6 +120,7 @@ async function main(): Promise<void> {
   registerFundTools(server, client);
   registerPerformanceTools(server, client);
   registerDividendTools(server, client);
+  registerUserTools(server, client);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
