@@ -220,11 +220,15 @@ export interface BookingInvestment {
 }
 
 export interface SplitExecution {
-  preSplitNol?: number;
-  preSplitPrice?: number;
-  postSplitNol?: number;
-  postSplitPrice?: number;
-  splitRatio?: string;
+  id?: number;
+  splitId?: number;
+  splitDate?: string;
+  ratioFrom?: number;
+  ratioTo?: number;
+  isReverse?: boolean;
+  numberOfLotsBeforeSplit?: number;
+  securityPriceBeforeSplit?: number;
+  entryQuoteBeforeSplit?: number;
 }
 
 export interface Booking {

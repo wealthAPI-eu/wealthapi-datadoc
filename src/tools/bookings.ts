@@ -1,10 +1,35 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
-import type { Booking, PageableBookingList, PageableTransactionList } from "../api/types.js";
+import type { Booking, PageableBookingList, PageableTransactionList, SplitExecution } from "../api/types.js";
 import { formatCurrency, formatDate, formatTable } from "../util/format.js";
 
-function formatBooking(b: Booking): { line: string; splitLines: string[] } {
+function numberOrNa(value?: number): string {
+  return value !== undefined && value !== null ? String(value) : "N/A";
+}
+
+function formatSplitRatio(se: SplitExecution): string {
+  if (se.ratioFrom === undefined || se.ratioTo === undefined) return "N/A";
+  const direction = se.isReverse ? " (reverse)" : "";
+  return `${se.ratioFrom}:${se.ratioTo}${direction}`;
+}
+
+export function formatSplitExecution(se: SplitExecution, b: Booking): string {
+  const parts = [
+    `    Split #${numberOrNa(se.splitId)} on ${formatDate(se.splitDate ?? "")}`,
+    `ratio ${formatSplitRatio(se)}`,
+    `before: ${numberOrNa(se.numberOfLotsBeforeSplit)} lots @ ${numberOrNa(se.securityPriceBeforeSplit)}`,
+    `after: ${numberOrNa(b.numberOfLots)} lots @ ${numberOrNa(b.securityPrice)}`,
+  ];
+
+  if (se.entryQuoteBeforeSplit !== undefined) {
+    parts.push(`entry quote before: ${se.entryQuoteBeforeSplit}`);
+  }
+
+  return parts.join(" | ");
+}
+
+export function formatBooking(b: Booking): { line: string; splitLines: string[] } {
   const parts = [
     `[${b.type.toUpperCase()}] ${formatDate(b.valueDate ?? "")}`,
   ];
@@ -22,14 +47,7 @@ function formatBooking(b: Booking): { line: string; splitLines: string[] } {
   if (b.dataSource) parts.push(`Source: ${b.dataSource}`);
   if (b.dataConsistencyStatus) parts.push(`Status: ${b.dataConsistencyStatus}`);
 
-  const splitLines: string[] = [];
-  if (b.splits && b.splits.length > 0) {
-    for (const se of b.splits) {
-      splitLines.push(
-        `    Split details: ${se.preSplitNol ?? "?"} lots @ ${se.preSplitPrice ?? "?"} → ${se.postSplitNol ?? "?"} lots @ ${se.postSplitPrice ?? "?"} (ratio: ${se.splitRatio ?? "?"})`
-      );
-    }
-  }
+  const splitLines = (b.splits ?? []).map((se) => formatSplitExecution(se, b));
 
   return { line: parts.join(" | "), splitLines };
 }
