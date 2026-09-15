@@ -18,7 +18,7 @@ export function registerFundTools(
     },
     async ({ isin }) => {
       try {
-        const data = await client.get<Fund>(`/v1/funds/byIsin/${encodeURIComponent(isin)}`);
+        const data = await client.getAnonymous<Fund>(`/v1/funds/byIsin/${encodeURIComponent(isin)}`);
 
         const lines = [
           `Fund details for ${isin}:`,

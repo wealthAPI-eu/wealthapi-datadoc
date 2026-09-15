@@ -240,7 +240,7 @@ export function registerQuoteTools(
     },
     async ({ from, to, date }) => {
       try {
-        const data = await client.get<ExchangeRate>("/v1/exchangeRates", {
+        const data = await client.getAnonymous<ExchangeRate>("/v1/exchangeRates", {
           from,
           to,
           date,

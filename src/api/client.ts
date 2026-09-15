@@ -9,6 +9,7 @@ interface RequestOptions {
   params?: Record<string, string | number | boolean | string[] | number[] | undefined>;
   body?: unknown;
   useAdminToken?: boolean;
+  anonymous?: boolean;
 }
 
 export class ApiClient {
@@ -16,6 +17,10 @@ export class ApiClient {
 
   async get<T>(path: string, params?: RequestOptions["params"]): Promise<T> {
     return this.execute<T>("GET", path, { params });
+  }
+
+  async getAnonymous<T>(path: string, params?: RequestOptions["params"]): Promise<T> {
+    return this.execute<T>("GET", path, { params, anonymous: true });
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {
@@ -28,11 +33,9 @@ export class ApiClient {
     options: RequestOptions = {},
     retryCount = 0,
   ): Promise<T> {
-    const token = options.useAdminToken
-      ? await this.auth.getAdminToken()
-      : this.auth.getCurrentUserToken();
+    const token = await this.resolveToken(options);
 
-    if (!token && !options.useAdminToken) {
+    if (!token && !options.useAdminToken && !options.anonymous) {
       throw new Error(
         "No user is currently impersonated. Call impersonate_user first.",
       );
@@ -45,7 +48,7 @@ export class ApiClient {
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
     }
-    if (!options.useAdminToken) {
+    if (!options.useAdminToken && !options.anonymous) {
       Object.assign(headers, this.auth.getImpersonationHeaders());
     }
 
@@ -101,6 +104,13 @@ export class ApiClient {
     }
 
     return JSON.parse(text) as T;
+  }
+
+  private async resolveToken(options: RequestOptions): Promise<string | null> {
+    if (options.anonymous) return null;
+    if (options.useAdminToken) return this.auth.getAdminToken();
+
+    return this.auth.getCurrentUserToken();
   }
 
   private buildUrl(
