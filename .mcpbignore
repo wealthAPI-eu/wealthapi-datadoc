@@ -1,0 +1,14 @@
+*.mcpb
+*.zip
+src/
+test/
+.claude/
+.git/
+.env
+.gitlab-ci.yml
+tsconfig.json
+pnpm-lock.yaml
+package-lock.json
+OAUTH2_ROADMAP.md
+RELEASE-NOTES-*.txt
+.DS_Store

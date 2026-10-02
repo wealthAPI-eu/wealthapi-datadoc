@@ -1,0 +1,39 @@
+datadoc 0.3.0
+=============
+
+What is fixed
+-------------
+Two tools used to fail with a 403 error. They work now.
+
+- get_fund_details: look up a security by ISIN.
+  Used to check bond misclassification and ISIN changes after a merger.
+
+- get_exchange_rates: get the rate between two currencies on a date.
+  Used to check if a currency move explains a performance jump.
+
+You no longer need to impersonate a user before calling these two.
+They return public reference data, so no user is needed.
+
+What still does not work
+------------------------
+- get_historic_quotes: still returns 403.
+  This one needs a backend change. See WAPI-12057.
+  Until then you cannot check for bad quote data.
+
+- get_quotes_multi_provider: still unusable.
+  It needs a securityId, which the API does not return yet.
+  See WAPI-12060.
+
+Why it broke
+------------
+The plugin sent an API token on every call.
+The backend only accepts API tokens on endpoints that allow them.
+These two endpoints did not need a token at all.
+The plugin now calls them without one.
+
+How to install
+--------------
+1. Open Claude Desktop settings.
+2. Go to Extensions.
+3. Drag datadoc-mcp-0.3.0.mcpb onto the window.
+4. Keep your existing API token and base URL.
