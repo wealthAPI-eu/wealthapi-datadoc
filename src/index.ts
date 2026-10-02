@@ -58,7 +58,7 @@ Detection:
 Quote data can have gaps, stale prices, or wrong values from providers.
 
 Detection:
-1. Call get_historic_quotes for the affected ISIN around the anomaly date.
+1. Call get_historic_quotes for the affected investment ID around the anomaly date. Quotes are fetched by ticker symbol in the security's own currency, so compare shapes and gaps, not absolute values against the user's reporting currency.
 2. Look for gaps, day-over-day > 10% changes, and stale data (same price repeated).
 3. Call get_quotes_multi_provider to cross-check against a different provider.
 4. For bonds: verify quotes are in percentage format (typically 0-130).
@@ -105,7 +105,7 @@ async function main(): Promise<void> {
   const server = new McpServer(
     {
       name: "wealthapi-datadoc",
-      version: "0.3.0",
+      version: "0.4.0",
     },
     {
       instructions: INSTRUCTIONS,

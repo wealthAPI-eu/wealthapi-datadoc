@@ -1,0 +1,52 @@
+datadoc 0.4.0
+=============
+
+What is fixed
+-------------
+get_historic_quotes works again. It used to fail with a 403 error.
+
+This is the check for bad price data. You can now look for gaps,
+stale prices and sudden jumps.
+
+How it works now
+----------------
+Before, it asked for prices by investment ID. That needs a token,
+and the backend refuses the token.
+
+Now it does two steps:
+1. Look up the user's holdings to get each ticker symbol.
+2. Ask for prices by ticker symbol, with no token.
+
+You call it the same way as before. Nothing changes for you.
+
+Two limits
+----------
+Some securities have no ticker symbol. Those are skipped. The tool
+lists them by name and ISIN so you know what was left out.
+
+Prices come in the security's own currency. They are not converted
+to the user's reporting currency. Compare shapes and gaps, not the
+absolute numbers against what the user sees on screen.
+
+Also in this release
+--------------------
+get_fund_details and get_exchange_rates work again. Same cause,
+same fix: they no longer send a token.
+
+Version numbers now match across the plugin. The server used to
+report 0.1.0 while the extension said 0.2.0.
+
+The bundle is 2.7 MB, down from 82 MB. It used to carry a copy of
+the previous bundle inside itself.
+
+What still does not work
+------------------------
+get_quotes_multi_provider. It needs a securityId, which the API
+does not return yet. See WAPI-12060.
+
+How to install
+--------------
+1. Open Claude Desktop settings.
+2. Go to Extensions.
+3. Drag datadoc-mcp-0.4.0.mcpb onto the window.
+4. Keep your existing API token and base URL.

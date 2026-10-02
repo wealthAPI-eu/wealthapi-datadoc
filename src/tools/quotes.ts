@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
 import type { HistoricQuoteEntry, HistoricQuoteList, QuoteList, ExchangeRate } from "../api/types.js";
+import { resolveTickers } from "../api/ticker-lookup.js";
+import type { SkippedInvestment, TickerResolution } from "../api/ticker-lookup.js";
 import { formatDate, formatCurrency } from "../util/format.js";
 
 function detectQuoteAnomalies(
@@ -59,6 +61,49 @@ function detectQuoteAnomalies(
   return flags;
 }
 
+async function resolveQuoteTargets(
+  client: ApiClient,
+  investmentId?: number[],
+  accountId?: number[],
+  tickerSymbol?: string[],
+): Promise<TickerResolution> {
+  if (!investmentId?.length && !accountId?.length) {
+    return { tickers: tickerSymbol ?? [], names: {}, skipped: [] };
+  }
+
+  const resolved = await resolveTickers(client, investmentId, accountId);
+
+  for (const ticker of tickerSymbol ?? []) {
+    if (!resolved.tickers.includes(ticker)) resolved.tickers.push(ticker);
+  }
+
+  return resolved;
+}
+
+function describeSkipped(investment: SkippedInvestment): string {
+  return `  - ${investment.name}${investment.isin ? ` (${investment.isin})` : ""}`;
+}
+
+function noTickerMessage(skipped: SkippedInvestment[]): string {
+  if (skipped.length === 0) return "No historic quote data found.";
+
+  return [
+    "No quotes could be fetched. None of these securities has a ticker symbol:",
+    "",
+    ...skipped.map(describeSkipped),
+  ].join("\n");
+}
+
+function skippedLines(skipped: SkippedInvestment[]): string[] {
+  if (skipped.length === 0) return [];
+
+  return [
+    `Skipped ${skipped.length} security/securities with no ticker symbol:`,
+    ...skipped.map(describeSkipped),
+    "",
+  ];
+}
+
 export function registerQuoteTools(
   server: McpServer,
   client: ApiClient
@@ -67,7 +112,7 @@ export function registerQuoteTools(
     "get_historic_quotes",
     {
       description:
-        "Get historic price data for investments. Essential for detecting quote gaps, stale prices, and sudden price jumps that cause TWROR anomalies.",
+        "Get historic price data for investments. Essential for detecting quote gaps, stale prices, and sudden price jumps that cause TWROR anomalies. Investment and account IDs are resolved to ticker symbols first, then quotes are fetched without authentication, so prices come back in the security's own currency and are not converted to the user's reporting currency. Securities with no ticker symbol are listed as skipped.",
       inputSchema: {
         investmentId: z.array(z.number()).optional().describe("Investment ID(s) (max 50)"),
         accountId: z.array(z.number()).optional().describe("Account ID(s) — fetch quotes for all investments in these accounts"),
@@ -79,10 +124,16 @@ export function registerQuoteTools(
     },
     async ({ investmentId, accountId, tickerSymbol, from, to, interval }) => {
       try {
-        const data = await client.get<HistoricQuoteList>("/v1/historicQuotes", {
-          investmentId,
-          accountId,
-          tickerSymbol,
+        const resolution = await resolveQuoteTargets(client, investmentId, accountId, tickerSymbol);
+
+        if (resolution.tickers.length === 0) {
+          return {
+            content: [{ type: "text" as const, text: noTickerMessage(resolution.skipped) }],
+          };
+        }
+
+        const data = await client.getAnonymous<HistoricQuoteList>("/v1/historicQuotes", {
+          tickerSymbol: resolution.tickers,
           from,
           to,
           interval,
@@ -96,10 +147,10 @@ export function registerQuoteTools(
           };
         }
 
-        const lines: string[] = [];
+        const lines: string[] = skippedLines(resolution.skipped);
 
         for (const [ticker, quotes] of entries) {
-          const name = ticker;
+          const name = resolution.names[ticker] ?? ticker;
 
           lines.push(
             `--- ${name} — ${quotes.length} quote(s) ---`
