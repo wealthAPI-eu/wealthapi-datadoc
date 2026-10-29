@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
 import type { AccountList, DateValuePairList } from "../api/types.js";
 import { formatCurrency, formatDate, formatTable } from "../util/format.js";
+import { DEFAULT_PAGE_SIZE, pageFooter, pageOf } from "../util/paginate.js";
 
 export function registerAccountTools(
   server: McpServer,
@@ -80,9 +81,11 @@ export function registerAccountTools(
         id: z.array(z.number()).describe("Cash account ID(s) (type '02_cash') — NOT depot IDs"),
         from: z.string().optional().describe("Start date (yyyy-MM-dd)"),
         to: z.string().optional().describe("End date (yyyy-MM-dd)"),
+        page: z.number().int().min(1).default(1).describe("Page of data points to show"),
+        pageSize: z.number().int().min(1).default(DEFAULT_PAGE_SIZE).describe("Data points per page"),
       },
     },
-    async ({ id, from, to }) => {
+    async ({ id, from, to, page, pageSize }) => {
       try {
         const data = await client.get<DateValuePairList>("/v1/accounts/balances", {
           id,
@@ -111,16 +114,11 @@ export function registerAccountTools(
         lines.push(`Min: ${formatCurrency(min)}`);
         lines.push(`Max: ${formatCurrency(max)}`);
 
-        if (pairs.length > 10) {
-          lines.push("", "Last 10 data points:");
-        } else {
-          lines.push("", "Data points:");
-        }
-
-        const recent = pairs.slice(-10);
-        for (const p of recent) {
+        lines.push("", "Data points:");
+        for (const p of pageOf(pairs, page, pageSize)) {
           lines.push(`  ${formatDate(p.date)}: ${formatCurrency(p.value)}`);
         }
+        lines.push("", pageFooter(pairs.length, page, pageSize));
 
         return {
           content: [{ type: "text" as const, text: lines.join("\n") }],
@@ -149,9 +147,11 @@ export function registerAccountTools(
         intervalType: z.enum(["day", "week", "month", "year"]).describe("Interval type"),
         startDate: z.string().describe("Start date (yyyy-MM-dd)"),
         includeCash: z.boolean().default(false).describe("Include cash position in valuation"),
+        page: z.number().int().min(1).default(1).describe("Page of data points to show"),
+        pageSize: z.number().int().min(1).default(DEFAULT_PAGE_SIZE).describe("Data points per page"),
       },
     },
-    async ({ id, intervalType, startDate, includeCash }) => {
+    async ({ id, intervalType, startDate, includeCash, page, pageSize }) => {
       try {
         const data = await client.get<DateValuePairList>("/v1/accounts/historicValuations", {
           id,
@@ -201,11 +201,11 @@ export function registerAccountTools(
           lines.push("");
         }
 
-        const recent = pairs.slice(-15);
-        lines.push(recent.length < pairs.length ? "Last 15 data points:" : "Data points:");
-        for (const p of recent) {
+        lines.push("Data points:");
+        for (const p of pageOf(pairs, page, pageSize)) {
           lines.push(`  ${formatDate(p.date)}: ${formatCurrency(p.value)}`);
         }
+        lines.push("", pageFooter(pairs.length, page, pageSize));
 
         return {
           content: [{ type: "text" as const, text: lines.join("\n") }],
