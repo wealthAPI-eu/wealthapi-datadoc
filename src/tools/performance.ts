@@ -9,6 +9,60 @@ import type {
   RealizedGainByYearList,
 } from "../api/types.js";
 import { formatPercent, formatCurrency, formatDate, formatTable } from "../util/format.js";
+import { DEFAULT_PAGE_SIZE, pageFooter, pageOf } from "../util/paginate.js";
+
+const ASSET_CLASSES = [
+  "11_stock", "21_fund", "22_etf", "31_bond", "41_cash", "51_certos", "52_future",
+  "61_pmetals", "71_massets", "81_fcurr", "82_crypto", "91_managed",
+] as const;
+
+const PERFORMANCE_HEADERS = [
+  "Date", "TWROR", "Market Value", "Purchase Value", "Cash Flow", "Cash Flow Sum", "Cash Balance",
+];
+
+function currencyOrEmpty(value?: number): string {
+  return value === undefined || value === null ? "—" : formatCurrency(value);
+}
+
+export function performanceRow(dp: TwrorAndCashFlowResult): string[] {
+  return [
+    formatDate(dp.date),
+    formatPercent((dp.twror - 1) * 100),
+    currencyOrEmpty(dp.currentMarketValue),
+    currencyOrEmpty(dp.purchaseValue),
+    currencyOrEmpty(dp.cashFlow),
+    currencyOrEmpty(dp.cashFlowSum),
+    currencyOrEmpty(dp.cashBalance),
+  ];
+}
+
+export interface PerformanceRequest {
+  accountIds: number[];
+  startDate: string;
+  endDate?: string;
+  interval: string;
+  intervalPosition?: string;
+  includeCash: boolean;
+  includeDividends: boolean;
+  assetClasses?: string[];
+}
+
+export function performanceBody(request: PerformanceRequest, today: string) {
+  return {
+    startDate: request.startDate,
+    endDate: request.endDate ?? today,
+    accountIds: request.accountIds,
+    interval: request.interval,
+    intervalPosition: request.intervalPosition,
+    cashFlowAndPerformanceStatisticsParamsList: [
+      {
+        includeCash: request.includeCash,
+        includeDividends: request.includeDividends,
+        assetClasses: request.assetClasses ?? [],
+      },
+    ],
+  };
+}
 
 export function registerPerformanceTools(
   server: McpServer,
@@ -18,7 +72,7 @@ export function registerPerformanceTools(
     "get_portfolio_performance",
     {
       description:
-        "Get TWROR (time-weighted rate of return) timeseries for the portfolio over a date range. This is the core tool for identifying performance anomalies — look for days with >2% changes.",
+        "Get TWROR (time-weighted rate of return) timeseries for the portfolio over a date range. This is the core tool for identifying performance anomalies — look for days with >2% changes. Every data point shows market value, purchase value, cash flow, accumulated cash flow and cash balance. Long series are paginated; the footer says which page to request next.",
       inputSchema: {
         accountIds: z.array(z.number()).describe("Account/depot ID(s) to calculate performance for"),
         startDate: z.string().describe("Start date (yyyy-MM-dd)"),
@@ -27,17 +81,26 @@ export function registerPerformanceTools(
           .enum(["day", "week", "month", "year"])
           .default("day")
           .describe("Interval for data points"),
+        intervalPosition: z
+          .enum(["current", "first", "last"])
+          .optional()
+          .describe("Which day of each week/month/year is used; ignored for interval 'day'. Backend default: current"),
+        includeCash: z.boolean().default(false).describe("Include the reference accounts' cash balance (also includes dividends)"),
+        includeDividends: z.boolean().default(true).describe("Include dividends in the performance"),
+        assetClasses: z
+          .array(z.enum(ASSET_CLASSES))
+          .optional()
+          .describe("Only include these asset classes; with a filter only quote performance is calculated (no cash, no dividends)"),
+        page: z.number().int().min(1).default(1).describe("Page of data points to show"),
+        pageSize: z.number().int().min(1).default(DEFAULT_PAGE_SIZE).describe("Data points per page"),
       },
     },
-    async ({ accountIds, startDate, endDate, interval }) => {
+    async ({ accountIds, startDate, endDate, interval, intervalPosition, includeCash, includeDividends, assetClasses, page, pageSize }) => {
       try {
-        const body = {
-          startDate,
-          endDate: endDate ?? new Date().toISOString().slice(0, 10),
-          accountIds,
-          interval,
-          cashFlowAndPerformanceStatisticsParamsList: [{}],
-        };
+        const body = performanceBody(
+          { accountIds, startDate, endDate, interval, intervalPosition, includeCash, includeDividends, assetClasses },
+          new Date().toISOString().slice(0, 10)
+        );
 
         const data = await client.post<PortfolioPerformanceResultList>(
           "/v2/performance",
@@ -67,6 +130,7 @@ export function registerPerformanceTools(
           `Portfolio performance (${interval} interval):`,
           `Period: ${formatDate(first.date)} to ${formatDate(last.date)}`,
           `Data points: ${dataPoints.length}`,
+          `Cash included: ${includeCash ? "Yes" : "No"} | Dividends included: ${includeDividends ? "Yes" : "No"}${assetClasses?.length ? ` | Asset classes: ${assetClasses.join(", ")}` : ""}`,
           "",
           `TWROR start: ${formatPercent((first.twror - 1) * 100)}`,
           `TWROR end: ${formatPercent((last.twror - 1) * 100)}`,
@@ -95,24 +159,11 @@ export function registerPerformanceTools(
           lines.push("");
         }
 
-        const recent = dataPoints.slice(-20);
         lines.push(
-          recent.length < dataPoints.length
-            ? "Last 20 data points:"
-            : "All data points:"
+          formatTable(PERFORMANCE_HEADERS, pageOf(dataPoints, page, pageSize).map(performanceRow)),
+          "",
+          pageFooter(dataPoints.length, page, pageSize),
         );
-
-        for (const dp of recent) {
-          const parts = [`  ${formatDate(dp.date)}`];
-          parts.push(`TWROR: ${formatPercent((dp.twror - 1) * 100)}`);
-          if (dp.currentMarketValue !== undefined) {
-            parts.push(`Value: ${formatCurrency(dp.currentMarketValue)}`);
-          }
-          if (dp.cashFlow !== undefined && dp.cashFlow !== 0) {
-            parts.push(`Cash flow: ${formatCurrency(dp.cashFlow)}`);
-          }
-          lines.push(parts.join(" | "));
-        }
 
         return {
           content: [{ type: "text" as const, text: lines.join("\n") }],
