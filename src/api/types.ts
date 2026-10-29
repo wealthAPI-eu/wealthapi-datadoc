@@ -47,6 +47,9 @@ export interface DateValuePairList {
 export interface InvestmentQuote {
   last?: number;
   lastDateTime?: string;
+  isToday?: boolean;
+  stockExchangeName?: string;
+  quoteProvider?: string;
   currency?: string;
   changeAbs?: number;
   changePercentAbs?: number;
@@ -70,6 +73,8 @@ export interface InvestmentV2 {
   isin?: string;
   wkn?: string;
   tickerSymbol?: string;
+  hasValidTickerSymbol?: boolean;
+  quoteProvider?: string;
   type: string;
   literalType?: string;
   currency: string;

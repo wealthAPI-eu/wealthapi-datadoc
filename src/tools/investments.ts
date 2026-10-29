@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
 import type { InvestmentV2, PageableInvestmentV2List, PageableInvestmentList } from "../api/types.js";
-import { formatCurrency, formatPercent, formatTable } from "../util/format.js";
+import { formatCurrency, formatDate, formatPercent, formatTable } from "../util/format.js";
 
 const HOLDING_HEADERS = [
   "ID", "Name", "ISIN", "Type", "Notation", "Lots", "Quote",
@@ -14,10 +14,20 @@ const RECONCILIATION_HEADERS = [
   "Purch. Price", "Price (bank)", "Price ratio",
 ];
 
+const QUOTE_HEADERS = [
+  "ID", "Name", "Quote date", "Today", "Exchange", "Provider", "Ticker",
+  "Valid ticker", "FX rate", "Purchase Value (AC)", "Market Value (AC)",
+];
+
 const EMPTY = "—";
 
 function emptyOrValue(value?: number): string {
   return value === undefined || value === null ? EMPTY : String(value);
+}
+
+function yesNo(value?: boolean): string {
+  if (value === undefined || value === null) return EMPTY;
+  return value ? "yes" : "no";
 }
 
 function bankRatio(ours?: number, fromBank?: number): string {
@@ -58,6 +68,23 @@ export function holdingRow(inv: InvestmentV2): string[] {
       ? formatPercent(qv.returnOnInvestmentInPercent * 100)
       : EMPTY,
     inv.currency ?? "N/A",
+  ];
+}
+
+export function quoteRow(inv: InvestmentV2): string[] {
+  const quote = inv.quoteAndValuation?.quote;
+  return [
+    String(inv.id),
+    (inv.name ?? "N/A").slice(0, 40),
+    quote?.lastDateTime ? formatDate(quote.lastDateTime) : EMPTY,
+    yesNo(quote?.isToday),
+    quote?.stockExchangeName ?? EMPTY,
+    inv.quoteProvider ?? quote?.quoteProvider ?? EMPTY,
+    inv.tickerSymbol ?? EMPTY,
+    yesNo(inv.hasValidTickerSymbol),
+    emptyOrValue(inv.exchangeRate),
+    emptyOrValue(inv.purchaseValueAC),
+    emptyOrValue(inv.quoteAndValuation?.currentMarketValueAC),
   ];
 }
 
@@ -109,7 +136,7 @@ export function registerInvestmentTools(
     "get_investments",
     {
       description:
-        "List all investments (holdings) for the user. Shows name, ISIN, type, quote notation, lots, quote, market value, purchase value and gain/loss, plus a bank reconciliation table comparing our lots and purchase price against the values the bank delivered. Use 'Notation' (not the type field) to decide whether a quote is a percentage of nominal. A lots ratio of 1 with a deviating price ratio means the holding reconciles but the cost basis is broken.",
+        "List all investments (holdings) for the user. Shows name, ISIN, type, quote notation, lots, quote, market value, purchase value and gain/loss, a quote source and FX table (quote date, whether it is from today, stock exchange, quote provider, ticker symbol, exchange rate, account-currency values), plus a bank reconciliation table comparing our lots and purchase price against the values the bank delivered. Use 'Notation' (not the type field) to decide whether a quote is a percentage of nominal. A lots ratio of 1 with a deviating price ratio means the holding reconciles but the cost basis is broken.",
       inputSchema: {
         depotId: z.array(z.number()).optional().describe("Filter by depot ID(s)"),
         includeHistoric: z.boolean().default(false).describe("Include sold (historic) positions"),
@@ -166,6 +193,11 @@ export function registerInvestmentTools(
           `Ratios are bank value / our value. ${EMPTY} means the bank delivered no value, which is normal for manual depots and is not a fault.`,
           "",
           formatTable(RECONCILIATION_HEADERS, investments.map(reconciliationRow)),
+          "",
+          "--- QUOTE SOURCE AND FX ---",
+          "Quote date and Today show how fresh the quote is. AC values are in the account currency; FX rate converts the investment currency into it.",
+          "",
+          formatTable(QUOTE_HEADERS, investments.map(quoteRow)),
         ];
 
         if (flags.length > 0) {

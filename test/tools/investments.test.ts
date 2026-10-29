@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   holdingRow,
+  quoteRow,
   reconciliationRow,
   detectReconciliationFlags,
 } from "../../src/tools/investments.js";
@@ -58,6 +59,54 @@ describe("holdingRow", () => {
 
   it("renders an em dash when quoteNotation is absent", () => {
     expect(holdingRow(manual)[4]).toBe("—");
+  });
+});
+
+const usdHolding: InvestmentV2 = {
+  ...healthy,
+  id: 26702380,
+  name: "Apple",
+  currency: "USD",
+  tickerSymbol: "US0378331005__USD@XNAS",
+  hasValidTickerSymbol: true,
+  quoteProvider: "tte",
+  exchangeRate: 0.8612,
+  purchaseValueAC: 1520.4,
+  quoteAndValuation: {
+    quote: {
+      last: 225.1,
+      lastDateTime: "2026-10-06T21:59:00.000+0000",
+      isToday: false,
+      stockExchangeName: "NASDAQ",
+    },
+    currentMarketValueAC: 1938.6,
+  },
+};
+
+describe("quoteRow", () => {
+  it("quoteRow prints the quote date, freshness and stock exchange", () => {
+    expect(quoteRow(usdHolding).slice(2, 5)).toEqual(["2026-10-06", "no", "NASDAQ"]);
+  });
+
+  it("quoteRow prints the quote provider and ticker symbol", () => {
+    expect(quoteRow(usdHolding).slice(5, 8)).toEqual(["tte", "US0378331005__USD@XNAS", "yes"]);
+  });
+
+  it("quoteRow prints the exchange rate and account-currency values", () => {
+    expect(quoteRow(usdHolding).slice(8)).toEqual(["0.8612", "1520.4", "1938.6"]);
+  });
+
+  it("quoteRow falls back to the provider on the quote", () => {
+    const fromQuote = {
+      ...usdHolding,
+      quoteProvider: undefined,
+      quoteAndValuation: { quote: { quoteProvider: "ariva" } },
+    };
+    expect(quoteRow(fromQuote)[5]).toBe("ariva");
+  });
+
+  it("quoteRow renders an em dash for every field the API left out", () => {
+    expect(quoteRow(manual).slice(2)).toEqual(Array(9).fill("—"));
   });
 });
 
