@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatBooking, formatSplitExecution } from "../../src/tools/bookings.js";
+import { BOOKING_TYPE_FILTERS, formatBooking, formatSplitExecution } from "../../src/tools/bookings.js";
 import type { Booking, SplitExecution } from "../../src/api/types.js";
 
 const atosBuy: Booking = {
@@ -95,5 +95,39 @@ describe("formatBooking", () => {
     const { line } = formatBooking(atosBuy);
     expect(line).not.toContain("Tax:");
     expect(line).not.toContain("Commission:");
+  });
+
+  it("formatBooking prints the data source", () => {
+    expect(formatBooking({ ...atosBuy, dataSource: "BANKING_API" }).line).toContain("Source: BANKING_API");
+  });
+
+  it("formatBooking prints a dash when the backend stored no data source", () => {
+    expect(formatBooking(atosBuy).line).toContain("Source: —");
+  });
+
+  it("formatBooking prints the external id", () => {
+    expect(formatBooking({ ...atosBuy, externalId: "BANK-4711" }).line).toContain("Ext ID: BANK-4711");
+  });
+
+  it("formatBooking prints a dash when there is no external id", () => {
+    expect(formatBooking(atosBuy).line).toContain("Ext ID: —");
+  });
+
+  it("formatBooking prints the user's comment", () => {
+    expect(formatBooking({ ...atosBuy, comment: "Sparplan" }).line).toContain('Comment: "Sparplan"');
+  });
+
+  it("formatBooking omits the comment when there is none", () => {
+    expect(formatBooking(atosBuy).line).not.toContain("Comment:");
+  });
+});
+
+describe("BOOKING_TYPE_FILTERS", () => {
+  it("BOOKING_TYPE_FILTERS does not offer switch, which the backend rejects", () => {
+    expect(BOOKING_TYPE_FILTERS).not.toContain("switch");
+  });
+
+  it("BOOKING_TYPE_FILTERS offers book_in and book_out to find a switch", () => {
+    expect(BOOKING_TYPE_FILTERS).toEqual(expect.arrayContaining(["book_in", "book_out"]));
   });
 });

@@ -4,6 +4,15 @@ import { ApiClient } from "../api/client.js";
 import type { Booking, PageableBookingList, PageableTransactionList, SplitExecution } from "../api/types.js";
 import { formatCurrency, formatDate, formatTable } from "../util/format.js";
 
+export const BOOKING_TYPE_FILTERS = [
+  "buy", "sell", "dividend", "split", "reverse_split", "fees",
+  "cap_gains_tax", "cap_gains_tax_refund",
+  "book_in", "book_out", "retained_dividend", "purchase_right",
+  "carve_out", "carve_out_cashflow", "pre_tax_allowance",
+] as const;
+
+const EMPTY = "—";
+
 function numberOrNa(value?: number): string {
   return value !== undefined && value !== null ? String(value) : "N/A";
 }
@@ -47,8 +56,10 @@ export function formatBooking(b: Booking): { line: string; splitLines: string[] 
   if (b.taxAmount !== undefined) parts.push(`Tax: ${formatCurrency(b.taxAmount)}`);
   if (b.commission !== undefined) parts.push(`Commission: ${formatCurrency(b.commission)}`);
 
-  if (b.dataSource) parts.push(`Source: ${b.dataSource}`);
+  parts.push(`Source: ${b.dataSource ?? EMPTY}`);
   if (b.dataConsistencyStatus) parts.push(`Status: ${b.dataConsistencyStatus}`);
+  parts.push(`Ext ID: ${b.externalId ?? EMPTY}`);
+  if (b.comment) parts.push(`Comment: "${b.comment}"`);
 
   const splitLines = (b.splits ?? []).map((se) => formatSplitExecution(se, b));
 
@@ -115,21 +126,15 @@ export function registerBookingTools(
     "list_bookings",
     {
       description:
-        "List bookings (buy, sell, split, dividend, etc.) for the user's investments. Essential for investigating data quality issues. Every row starts with the booking id, which is what a customer must be told to remove. Each row carries two dates: 'value' is the value date, 'bank' is the bank booking date — a customer usually quotes the second one, so check both before concluding a booking is missing. Check 'dataConsistencyStatus' and 'dataSource' on each booking. Use DEPOT IDs (type '01_depot'), not cash account IDs.",
+        "List bookings (buy, sell, split, dividend, etc.) for the user's investments. Essential for investigating data quality issues. Every row starts with the booking id, which is what a customer must be told to remove. Each row carries two dates: 'value' is the value date, 'bank' is the bank booking date — a customer usually quotes the second one, so check both before concluding a booking is missing. Check 'dataConsistencyStatus' and 'Source' (dataSource) on each booking; Source '—' means the backend stored none, typical for older bookings. 'Ext ID' is the bank's own booking id, and the user's comment is shown when set. Use DEPOT IDs (type '01_depot'), not cash account IDs.",
       inputSchema: {
         accountId: z.array(z.number()).optional().describe("Depot ID(s) (type '01_depot') to filter bookings"),
         investmentId: z.array(z.number()).optional().describe("Filter by investment ID(s)"),
         isin: z.string().optional().describe("Filter by ISIN"),
         type: z
-          .array(
-            z.enum([
-              "buy", "sell", "book_in", "book_out", "dividend",
-              "pre_tax_allowance", "retained_dividend", "purchase_right",
-              "split", "reverse_split", "switch", "carve_out",
-            ])
-          )
+          .array(z.enum(BOOKING_TYPE_FILTERS))
           .optional()
-          .describe("Filter by booking type(s)"),
+          .describe("Filter by booking type(s). A switch (fusion) is stored as a book_out of the old and a book_in of the new investment; filter on those."),
         dataConsistencyStatus: z
           .array(
             z.enum([
