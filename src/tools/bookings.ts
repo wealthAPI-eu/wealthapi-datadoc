@@ -118,18 +118,26 @@ function detectBookingFlags(b: Booking): string[] {
   return flags;
 }
 
-export function bankHistoryStartLines(transactions: Transaction[]): string[] {
-  const starts = new Map<number, string>();
-  for (const t of transactions) {
-    const warning = t.transactionHistoryMismatchWarning;
-    if (warning?.startOfBankingHistory) {
-      starts.set(warning.accountId ?? t.accountId ?? 0, formatDate(warning.startOfBankingHistory));
-    }
-  }
-  if (starts.size === 0) {
-    return ["Start of bank history: not reported for these transactions (only finAPI connections report it). See 'History from' in list_accounts."];
-  }
-  return [...starts].map(([accountId, date]) => `Start of bank history (account ${accountId}): ${date}`);
+const TRANSACTION_HEADERS = [
+  "ID", "Value Date", "Bank Booking", "Type", "Amount", "Currency", "Source", "Counterpart", "Purpose",
+];
+
+export function transactionRow(t: Transaction): string[] {
+  return [
+    String(t.id),
+    formatDate(t.valueDate ?? ""),
+    formatDate(t.bankBookingDate ?? ""),
+    t.type ?? "N/A",
+    t.amount !== undefined ? formatCurrency(t.amount, t.currency) : "N/A",
+    t.currency ?? "N/A",
+    t.dataSource ?? EMPTY,
+    (t.counterpartName ?? "N/A").slice(0, 30),
+    (t.purpose ?? "N/A").slice(0, 40),
+  ];
+}
+
+export function historyStartLine(start?: string): string {
+  return `Start of transaction history: ${start ? formatDate(start) : "not reported"}`;
 }
 
 export function registerBookingTools(
@@ -259,7 +267,7 @@ export function registerBookingTools(
     "list_transactions",
     {
       description:
-        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Both the value date and the bank booking date are shown — get_account_balances accumulates on the bank booking date, so compare against that column. The header shows where the bank-delivered history starts, when the bank connection reports it. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
+        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Both the value date and the bank booking date are shown — get_account_balances accumulates on the bank booking date, so compare against that column. The header shows the start of the transaction history (earliest transaction of the accounts, independent of the other filters). The Source column is the dataSource: BANKING_API, USER_INPUT, BOOKING_EXACT, BOOKING_DELTA_RESOLUTION or ADJUSTING_ENTRY. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
       inputSchema: {
         accountId: z.array(z.number()).optional().describe("Cash account ID(s) (type '02_cash')"),
         depotId: z.array(z.number()).optional().describe("Depot ID(s) (type '01_depot') — finds transactions for all investments in these depots"),
@@ -275,7 +283,7 @@ export function registerBookingTools(
     },
     async ({ accountId, depotId, investmentId, type, minDate, maxDate, perPage }) => {
       try {
-        const data = await client.get<PageableTransactionList>("/v1/transactions", {
+        const data = await client.get<PageableTransactionList>("/v2/transactions", {
           accountId,
           depotId,
           investmentId,
@@ -283,7 +291,7 @@ export function registerBookingTools(
           minDate,
           maxDate,
           perPage,
-          order: "date asc",
+          order: "valueDate asc",
         });
         const transactions = data.transactions ?? [];
 
@@ -293,23 +301,11 @@ export function registerBookingTools(
           };
         }
 
-        const headers = ["ID", "Value Date", "Bank Booking", "Type", "Amount", "Currency", "Counterpart", "Purpose"];
-        const rows = transactions.map((t) => [
-          String(t.id),
-          formatDate(t.valueDate ?? ""),
-          formatDate(t.bankBookingDate ?? ""),
-          t.type ?? "N/A",
-          t.amount !== undefined ? formatCurrency(t.amount, t.currency) : "N/A",
-          t.currency ?? "N/A",
-          (t.counterpartName ?? "N/A").slice(0, 30),
-          (t.purpose ?? "N/A").slice(0, 40),
-        ]);
-
         const lines = [
           `Found ${transactions.length} transaction(s):`,
-          ...bankHistoryStartLines(transactions),
+          historyStartLine(data.startOfTransactionHistory),
           "",
-          formatTable(headers, rows),
+          formatTable(TRANSACTION_HEADERS, transactions.map(transactionRow)),
         ];
 
         if (data.paging && data.paging.pageCount > 1) {

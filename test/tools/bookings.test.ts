@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BOOKING_TYPE_FILTERS, bankHistoryStartLines, formatBooking, formatSplitExecution } from "../../src/tools/bookings.js";
+import { BOOKING_TYPE_FILTERS, formatBooking, historyStartLine, transactionRow, formatSplitExecution } from "../../src/tools/bookings.js";
 import type { Booking, SplitExecution, Transaction } from "../../src/api/types.js";
 
 const atosBuy: Booking = {
@@ -132,23 +132,31 @@ describe("BOOKING_TYPE_FILTERS", () => {
   });
 });
 
-describe("bankHistoryStartLines", () => {
-  const withWarning: Transaction = {
-    id: 1,
+describe("transactionRow", () => {
+  const deposit: Transaction = {
+    id: 7,
     type: "deposit",
-    accountId: 3392306,
-    transactionHistoryMismatchWarning: { startOfBankingHistory: "2025-01-02T00:00:00Z", accountId: 3392306 },
+    amount: 100,
+    currency: "EUR",
+    valueDate: "2025-01-02T00:00:00Z",
+    dataSource: "BANKING_API",
   };
 
-  it("bankHistoryStartLines prints the start of bank history per account", () => {
-    expect(bankHistoryStartLines([withWarning])).toEqual(["Start of bank history (account 3392306): 2025-01-02"]);
+  it("transactionRow prints the data source", () => {
+    expect(transactionRow(deposit)).toContain("BANKING_API");
   });
 
-  it("bankHistoryStartLines prints each account once", () => {
-    expect(bankHistoryStartLines([withWarning, { ...withWarning, id: 2 }])).toHaveLength(1);
+  it("transactionRow prints a dash when there is no data source", () => {
+    expect(transactionRow({ ...deposit, dataSource: undefined })[6]).toBe("—");
+  });
+});
+
+describe("historyStartLine", () => {
+  it("historyStartLine prints the start of the transaction history", () => {
+    expect(historyStartLine("2025-01-02")).toBe("Start of transaction history: 2025-01-02");
   });
 
-  it("bankHistoryStartLines says when no transaction reports a start", () => {
-    expect(bankHistoryStartLines([{ id: 3, type: "deposit" }])[0]).toContain("not reported");
+  it("historyStartLine says when the API reports no start", () => {
+    expect(historyStartLine(undefined)).toBe("Start of transaction history: not reported");
   });
 });

@@ -294,17 +294,13 @@ export interface Transaction {
   dataQualityStatus?: string;
   isRegular?: boolean;
   isInterAccountTransfer?: boolean;
-  transactionHistoryMismatchWarning?: TransactionHistoryMismatchWarning;
-}
-
-export interface TransactionHistoryMismatchWarning {
-  startOfBankingHistory?: string;
-  accountId?: number;
+  dataSource?: string;
 }
 
 export interface PageableTransactionList {
   transactions: Transaction[];
   paging?: PagingInfo;
+  startOfTransactionHistory?: string;
 }
 
 export interface HistoricQuoteEntry {
