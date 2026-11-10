@@ -64,6 +64,13 @@ export function performanceBody(request: PerformanceRequest, today: string) {
   };
 }
 
+export function emptyPerformanceMessage(request: Pick<PerformanceRequest, "includeCash" | "assetClasses">): string {
+  if (request.includeCash && request.assetClasses?.length) {
+    return "No performance data returned. The backend returns nothing when includeCash is combined with assetClasses: an asset-class filter calculates quote performance only. Drop one of the two.";
+  }
+  return "No performance data returned.";
+}
+
 export function registerPerformanceTools(
   server: McpServer,
   client: ApiClient
@@ -90,7 +97,7 @@ export function registerPerformanceTools(
         assetClasses: z
           .array(z.enum(ASSET_CLASSES))
           .optional()
-          .describe("Only include these asset classes; with a filter only quote performance is calculated (no cash, no dividends)"),
+          .describe("Only include these asset classes; with a filter only quote performance is calculated (no cash, no dividends). Do not combine with includeCash: the backend then returns no data"),
         page: z.number().int().min(1).default(1).describe("Page of data points to show"),
         pageSize: z.number().int().min(1).default(DEFAULT_PAGE_SIZE).describe("Data points per page"),
       },
@@ -110,7 +117,7 @@ export function registerPerformanceTools(
         const results = data.portfolioPerformanceResults ?? [];
         if (results.length === 0) {
           return {
-            content: [{ type: "text" as const, text: "No performance data returned." }],
+            content: [{ type: "text" as const, text: emptyPerformanceMessage({ includeCash, assetClasses }) }],
           };
         }
 

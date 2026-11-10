@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { performanceBody, performanceRow } from "../../src/tools/performance.js";
+import { emptyPerformanceMessage, performanceBody, performanceRow } from "../../src/tools/performance.js";
 import type { PerformanceRequest } from "../../src/tools/performance.js";
 
 const request: PerformanceRequest = {
@@ -52,5 +52,15 @@ describe("performanceRow", () => {
 
   it("performanceRow renders an em dash for fields the API left out", () => {
     expect(performanceRow({ date: "2026-09-30", twror: 1 }).slice(2)).toEqual(Array(5).fill("—"));
+  });
+});
+
+describe("emptyPerformanceMessage", () => {
+  it("emptyPerformanceMessage explains that includeCash and assetClasses cannot be combined", () => {
+    expect(emptyPerformanceMessage({ includeCash: true, assetClasses: ["22_etf"] })).toContain("Drop one of the two");
+  });
+
+  it("emptyPerformanceMessage stays short without that combination", () => {
+    expect(emptyPerformanceMessage({ includeCash: true, assetClasses: [] })).toBe("No performance data returned.");
   });
 });
