@@ -6,8 +6,8 @@ import type { Fund } from "../api/types.js";
 const NA = "N/A";
 
 const TYPE_HINT =
-  "The fund database only holds funds and ETFs. The user's investment for this ISIN should be typed '21_fund' or '22_etf' with a NOMINAL quote notation. " +
-  "A fund is quoted per unit, never as a percentage of nominal, so '31_bond' or a percentage notation is a misclassification.";
+  "The fund database only holds funds and ETFs. The user's investment for this ISIN should be typed '21_fund' or '22_etf' with a CURRENCY quote notation. " +
+  "A fund is quoted per unit, never as a percentage of nominal, so '31_bond' or a PERCENT notation is a misclassification.";
 
 const BOND_FUND_HINT =
   "This is a bond fund. It is still quoted per unit: do not expect a percentage quote or a bondFactor.";
@@ -44,7 +44,7 @@ export function registerFundTools(
     "get_fund_details",
     {
       description:
-        "Look up a fund or ETF in the fund database by ISIN: currency, fund type (fund/etf), category and sub-category. The database holds only funds and ETFs, so a hit means the investment must be typed fund/ETF with a NOMINAL quote notation; a miss proves nothing about bonds or stocks. Also useful for merger/ISIN change detection.",
+        "Look up a fund or ETF in the fund database by ISIN: currency, fund type (fund/etf), category and sub-category. The database holds only funds and ETFs, so a hit means the investment must be typed fund/ETF with a CURRENCY quote notation; a miss proves nothing about bonds or stocks. Also useful for merger/ISIN change detection.",
       inputSchema: {
         isin: z.string().describe("ISIN of the fund/security to look up"),
       },
