@@ -1,9 +1,42 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
-import type { AccountList, DateValuePairList } from "../api/types.js";
+import type { Account, AccountList, DateValuePairList } from "../api/types.js";
 import { formatCurrency, formatDate, formatTable } from "../util/format.js";
 import { DEFAULT_PAGE_SIZE, pageFooter, pageOf } from "../util/paginate.js";
+
+const EMPTY = "—";
+
+const SYNC_HEADERS = [
+  "ID", "Bank", "Connection", "Status", "Sync issues", "Last sync", "Last auto sync", "Last manual sync", "History from",
+];
+
+function dateOrEmpty(value?: string): string {
+  return value ? formatDate(value) : EMPTY;
+}
+
+function yesNo(value?: boolean): string {
+  if (value === undefined || value === null) return EMPTY;
+  return value ? "yes" : "no";
+}
+
+export function connectionLabel(a: Account): string {
+  return a.bankConnectionType ?? "manual";
+}
+
+export function syncRow(a: Account): string[] {
+  return [
+    String(a.id),
+    a.bankName ?? EMPTY,
+    connectionLabel(a),
+    a.bankConnectionStatus?.status ?? EMPTY,
+    yesNo(a.hasSynchronizationIssues),
+    dateOrEmpty(a.lastSyncDate),
+    dateOrEmpty(a.lastAutoSyncDate),
+    dateOrEmpty(a.lastManualSyncDate),
+    dateOrEmpty(a.initialBalanceDate),
+  ];
+}
 
 export function registerAccountTools(
   server: McpServer,
@@ -13,7 +46,7 @@ export function registerAccountTools(
     "list_accounts",
     {
       description:
-        "List all of the user's accounts (depots, cash accounts, insurance, etc.). Call this early to understand the portfolio structure.",
+        "List all of the user's accounts (depots, cash accounts, insurance, etc.). Call this early to understand the portfolio structure. A second table shows the bank, connection type ('manual' when the account has no bank connection), connection status, sync issues, last sync dates and 'History from' (date of the first balance, i.e. where the delivered history starts).",
       inputSchema: {},
     },
     async () => {
@@ -49,6 +82,11 @@ export function registerAccountTools(
           formatTable(headers, rows),
           "",
           `Account types: ${[...new Set(accounts.map((a) => a.type))].join(", ")}`,
+          "",
+          "--- BANK CONNECTION AND SYNC ---",
+          "Connection 'manual' means the account is not linked to a bank. History from is the date of the first balance.",
+          "",
+          formatTable(SYNC_HEADERS, accounts.map(syncRow)),
           "",
           "NOTE: Depots (01_depot) are linked to cash accounts (02_cash) via 'Linked To'.",
           "- Use DEPOT IDs for: list_bookings, get_investments, get_historic_quotes",

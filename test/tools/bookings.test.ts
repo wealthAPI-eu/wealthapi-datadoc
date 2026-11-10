@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { BOOKING_TYPE_FILTERS, formatBooking, formatSplitExecution } from "../../src/tools/bookings.js";
-import type { Booking, SplitExecution } from "../../src/api/types.js";
+import { BOOKING_TYPE_FILTERS, bankHistoryStartLines, formatBooking, formatSplitExecution } from "../../src/tools/bookings.js";
+import type { Booking, SplitExecution, Transaction } from "../../src/api/types.js";
 
 const atosBuy: Booking = {
   id: 998877,
@@ -129,5 +129,26 @@ describe("BOOKING_TYPE_FILTERS", () => {
 
   it("BOOKING_TYPE_FILTERS offers book_in and book_out to find a switch", () => {
     expect(BOOKING_TYPE_FILTERS).toEqual(expect.arrayContaining(["book_in", "book_out"]));
+  });
+});
+
+describe("bankHistoryStartLines", () => {
+  const withWarning: Transaction = {
+    id: 1,
+    type: "deposit",
+    accountId: 3392306,
+    transactionHistoryMismatchWarning: { startOfBankingHistory: "2025-01-02T00:00:00Z", accountId: 3392306 },
+  };
+
+  it("bankHistoryStartLines prints the start of bank history per account", () => {
+    expect(bankHistoryStartLines([withWarning])).toEqual(["Start of bank history (account 3392306): 2025-01-02"]);
+  });
+
+  it("bankHistoryStartLines prints each account once", () => {
+    expect(bankHistoryStartLines([withWarning, { ...withWarning, id: 2 }])).toHaveLength(1);
+  });
+
+  it("bankHistoryStartLines says when no transaction reports a start", () => {
+    expect(bankHistoryStartLines([{ id: 3, type: "deposit" }])[0]).toContain("not reported");
   });
 });

@@ -29,6 +29,18 @@ export interface Account {
   contraAccountId?: number;
   depotIds?: number[];
   activeAssets?: number;
+  bankName?: string;
+  bankConnectionType?: string;
+  bankConnectionStatus?: AccountBankConnectionStatus;
+  hasSynchronizationIssues?: boolean;
+  lastSyncDate?: string;
+  lastAutoSyncDate?: string;
+  lastManualSyncDate?: string;
+  initialBalanceDate?: string;
+}
+
+export interface AccountBankConnectionStatus {
+  status?: string;
 }
 
 export interface AccountList {
@@ -282,6 +294,12 @@ export interface Transaction {
   dataQualityStatus?: string;
   isRegular?: boolean;
   isInterAccountTransfer?: boolean;
+  transactionHistoryMismatchWarning?: TransactionHistoryMismatchWarning;
+}
+
+export interface TransactionHistoryMismatchWarning {
+  startOfBankingHistory?: string;
+  accountId?: number;
 }
 
 export interface PageableTransactionList {

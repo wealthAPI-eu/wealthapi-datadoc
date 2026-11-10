@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
-import type { Booking, PageableBookingList, PageableTransactionList, SplitExecution } from "../api/types.js";
+import type { Booking, PageableBookingList, PageableTransactionList, SplitExecution, Transaction } from "../api/types.js";
 import { formatCurrency, formatDate, formatTable } from "../util/format.js";
 
 export const BOOKING_TYPE_FILTERS = [
@@ -116,6 +116,20 @@ function detectBookingFlags(b: Booking): string[] {
   }
 
   return flags;
+}
+
+export function bankHistoryStartLines(transactions: Transaction[]): string[] {
+  const starts = new Map<number, string>();
+  for (const t of transactions) {
+    const warning = t.transactionHistoryMismatchWarning;
+    if (warning?.startOfBankingHistory) {
+      starts.set(warning.accountId ?? t.accountId ?? 0, formatDate(warning.startOfBankingHistory));
+    }
+  }
+  if (starts.size === 0) {
+    return ["Start of bank history: not reported for these transactions (only finAPI connections report it). See 'History from' in list_accounts."];
+  }
+  return [...starts].map(([accountId, date]) => `Start of bank history (account ${accountId}): ${date}`);
 }
 
 export function registerBookingTools(
@@ -245,7 +259,7 @@ export function registerBookingTools(
     "list_transactions",
     {
       description:
-        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Both the value date and the bank booking date are shown — get_account_balances accumulates on the bank booking date, so compare against that column. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
+        "List cash transactions (deposits, withdrawals, interest, tax refunds, etc.). Useful for understanding cash flows that affect performance. Both the value date and the bank booking date are shown — get_account_balances accumulates on the bank booking date, so compare against that column. The header shows where the bank-delivered history starts, when the bank connection reports it. Use CASH account IDs (type '02_cash') for accountId, or use depotId to find transactions via depot's investments.",
       inputSchema: {
         accountId: z.array(z.number()).optional().describe("Cash account ID(s) (type '02_cash')"),
         depotId: z.array(z.number()).optional().describe("Depot ID(s) (type '01_depot') — finds transactions for all investments in these depots"),
@@ -293,6 +307,7 @@ export function registerBookingTools(
 
         const lines = [
           `Found ${transactions.length} transaction(s):`,
+          ...bankHistoryStartLines(transactions),
           "",
           formatTable(headers, rows),
         ];

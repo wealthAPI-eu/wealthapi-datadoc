@@ -106,7 +106,7 @@ Claude will automatically follow the investigation playbook:
 | Tool | Description |
 |---|---|
 | `impersonate_user` | Start an investigation by switching to a user's context |
-| `list_accounts` | List all depots, cash accounts, and insurance accounts |
+| `list_accounts` | All accounts, plus bank connection, sync dates and history start |
 | `get_account_balances` | Cash account balance history over a date range |
 | `get_historic_valuations` | Portfolio valuation history at daily/weekly/monthly intervals |
 | `get_investments` | All holdings with market value, gain/loss, and type |
