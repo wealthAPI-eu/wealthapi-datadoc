@@ -121,7 +121,7 @@ Claude will automatically follow the investigation playbook:
 | `get_quotes_multi_provider` | Cross-check quotes across data providers |
 | `get_exchange_rates` | Currency exchange rates for non-EUR investments |
 | `get_dividends` | Dividend payment history |
-| `get_fund_details` | Fund metadata by ISIN -- key for bond/stock misclassification |
+| `get_fund_details` | Fund/ETF metadata by ISIN: currency, fund type, category |
 
 ## Updating
 

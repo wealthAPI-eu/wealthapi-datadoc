@@ -67,10 +67,9 @@ Detection:
 Bonds use percentage quotes. If a bond is classified as stock (or vice versa), the bondFactor is wrong.
 
 Detection:
-1. Check each investment's type field.
-2. Call get_fund_details for the ISIN.
-3. Compare: fund DB says bond but investment typed as 11_stock → misclassification.
-4. Look for ~100x TWROR jumps — the telltale sign.
+1. Check each investment's type field and quote Notation in get_investments.
+2. Call get_fund_details for the ISIN. The fund DB holds only funds and ETFs: a hit means the investment must be 21_fund/22_etf with NOMINAL notation, so 31_bond or a percentage notation is a misclassification. A bond fund (Rentenfonds) is still quoted per unit. A miss proves nothing.
+3. Look for ~100x TWROR jumps — the telltale sign.
 
 ### Cause #4: Manual input error
 Bookings from bank imports may have estimated data; manual entries are prone to typos.

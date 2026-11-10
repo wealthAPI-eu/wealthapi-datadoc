@@ -353,16 +353,18 @@ export interface DividendList {
 }
 
 export interface Fund {
+  id?: number;
   isin: string;
-  name: string;
-  currency?: string;
+  wkn?: string;
+  name?: string;
   type?: string;
-  fundType?: string;
-  assetClass?: string;
-  administrator?: string;
-  distributor?: string;
-  custodian?: string;
-  fundHouseCompany?: string;
+  category?: string;
+  subCategory?: string;
+  fundCurrency?: string;
+  emitter?: string;
+  productFamilyName?: string;
+  riskLevelSrri?: number;
+  lastUpdatedAt?: string;
 }
 
 export interface UserProfile {
