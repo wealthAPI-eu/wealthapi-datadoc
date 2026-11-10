@@ -1,0 +1,89 @@
+datadoc 0.5.0
+=============
+
+This release closes the open points from Finanzfluss (WAPI-12532).
+
+Full series instead of the last rows
+------------------------------------
+These tools used to show only the last 10 to 20 data points. They now
+return the whole series, 500 rows per page. The last line says which
+page to ask for next.
+
+- get_portfolio_performance
+- get_account_balances
+- get_historic_valuations
+
+get_portfolio_performance
+-------------------------
+Every row now shows market value, purchase value, cash flow,
+accumulated cash flow and cash balance.
+
+New options, same meaning as in the API:
+- includeCash
+- includeDividends (on by default)
+- assetClasses
+- intervalPosition
+
+Do not combine includeCash with assetClasses: the backend returns
+no data then. The tool tells you so.
+
+get_investments
+---------------
+New table "Quote source and FX". For each holding:
+- quote date, and whether the quote is from today
+- stock exchange and quote provider
+- ticker symbol, and whether it is valid
+- exchange rate
+- purchase value and market value in the account currency
+
+get_fund_details
+----------------
+Currency, fund type and category were always N/A. Fixed.
+It also shows sub-category, WKN, emitter and risk level.
+
+The fund database only knows funds and ETFs. If an ISIN is found
+there, the holding must be a fund or ETF, never a bond. A bond fund
+(Rentenfonds) is still priced per unit, not in percent.
+
+list_bookings
+-------------
+- Every booking shows its source (dataSource), external ID and
+  comment. "—" means the backend has no value.
+- The "switch" filter is gone. The backend rejected it with a 406
+  error. A switch is stored as a book_out of the old investment and
+  a book_in of the new one: filter on those.
+- New filters: fees, cap_gains_tax, cap_gains_tax_refund,
+  carve_out_cashflow.
+
+list_transactions
+-----------------
+- New column "Source" (dataSource).
+- The header shows the start of the transaction history.
+- Sorted by value date.
+
+list_accounts
+-------------
+New table "Bank connection and sync". For each account:
+- bank name
+- connection type ("manual" if not linked to a bank)
+- connection status and sync issues
+- last sync, last automatic sync, last manual sync
+- "History from": the date of the first balance
+
+What still does not work
+------------------------
+- get_historic_valuations with intervalType "day" returns nothing.
+  This is a backend bug. Use get_portfolio_performance with
+  interval "day" for daily values.
+- get_quotes_multi_provider with provider "tte". See WAPI-12060.
+
+How to install
+--------------
+Claude Desktop:
+1. Open Claude Desktop settings.
+2. Go to Extensions.
+3. Drag datadoc-mcp-0.5.0.mcpb onto the window.
+4. Keep your existing API token and base URL.
+
+Claude Code:
+Run /plugin update datadoc@wealthapi.
