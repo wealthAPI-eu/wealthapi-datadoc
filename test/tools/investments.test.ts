@@ -4,6 +4,7 @@ import {
   quoteRow,
   reconciliationRow,
   detectReconciliationFlags,
+  priceRatio,
 } from "../../src/tools/investments.js";
 import type { InvestmentV2 } from "../../src/api/types.js";
 
@@ -170,5 +171,63 @@ describe("detectReconciliationFlags", () => {
       purchasePrice: 0,
     };
     expect(detectReconciliationFlags(closed)).toEqual([]);
+  });
+});
+
+const eurBond: InvestmentV2 = {
+  id: 1,
+  name: "Bond EUR",
+  isin: "XS2942479044",
+  type: "31_bond",
+  currency: "EUR",
+  quoteNotation: "PERCENT",
+  numberOfLots: 4968.27,
+  numberOfLotsFromBank: 4968.27,
+  purchasePrice: 0.9807,
+  purchasePriceAC: 0.9807,
+  purchasePriceFromBank: 98.09,
+};
+
+const usdBond: InvestmentV2 = {
+  ...eurBond,
+  id: 2,
+  name: "Bond USD",
+  isin: "US68389XCJ28",
+  currency: "USD",
+  purchasePrice: 1.0892,
+  purchasePriceAC: 0.9392,
+  purchasePriceFromBank: 93.92,
+};
+
+describe("priceRatio", () => {
+  it("priceRatio scales a PERCENT purchase price to the bank's percent", () => {
+    expect(priceRatio(eurBond)).toBe("1.0002");
+  });
+
+  it("priceRatio uses the account-currency price when the bank reports in it", () => {
+    expect(priceRatio(usdBond)).toBe("1.0000");
+  });
+
+  it("priceRatio keeps the raw price for non-PERCENT notation", () => {
+    expect(priceRatio(diginex)).toBe("16.6720");
+  });
+
+  it("priceRatio renders an em dash when the bank delivered no price", () => {
+    expect(priceRatio(manual)).toBe("—");
+  });
+});
+
+describe("detectReconciliationFlags for PERCENT bonds", () => {
+  it("detectReconciliationFlags raises nothing for a EUR bond whose cost basis matches", () => {
+    expect(detectReconciliationFlags(eurBond)).toEqual([]);
+  });
+
+  it("detectReconciliationFlags raises nothing for a USD bond the bank prices in EUR", () => {
+    expect(detectReconciliationFlags(usdBond)).toEqual([]);
+  });
+
+  it("detectReconciliationFlags still flags a bond whose cost basis is broken", () => {
+    const flags = detectReconciliationFlags({ ...eurBond, purchasePrice: 0.5, purchasePriceAC: 0.5 });
+    expect(flags[0]).toContain("COST BASIS SUSPECT");
   });
 });
