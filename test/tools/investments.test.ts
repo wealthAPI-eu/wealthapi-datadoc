@@ -188,7 +188,7 @@ const eurBond: InvestmentV2 = {
   purchasePriceFromBank: 98.09,
 };
 
-const usdBond: InvestmentV2 = {
+const bankPricedInAcBond: InvestmentV2 = {
   ...eurBond,
   id: 2,
   name: "Bond USD",
@@ -199,13 +199,30 @@ const usdBond: InvestmentV2 = {
   purchasePriceFromBank: 93.92,
 };
 
+const usdQuotedBond: InvestmentV2 = {
+  ...eurBond,
+  id: 3,
+  name: "Nov 2032",
+  isin: "US68389XCJ28",
+  currency: "EUR",
+  numberOfLots: 5195.4,
+  numberOfLotsFromBank: 5195.4,
+  purchasePrice: 1.0892,
+  purchasePriceAC: 1.0892,
+  purchasePriceFromBank: 93.92,
+  quoteAndValuation: { quote: { currency: "USD", last: 89.04 } },
+  timestamps: { createdAt: "2025-10-31T15:13:27+0000" },
+};
+
+const usdToEur = { from: "USD", to: "EUR", date: "2025-10-31", rate: 0.866761 };
+
 describe("priceRatio", () => {
   it("priceRatio scales a PERCENT purchase price to the bank's percent", () => {
     expect(priceRatio(eurBond)).toBe("1.0002");
   });
 
   it("priceRatio uses the account-currency price when the bank reports in it", () => {
-    expect(priceRatio(usdBond)).toBe("1.0000");
+    expect(priceRatio(bankPricedInAcBond)).toBe("1.0000");
   });
 
   it("priceRatio keeps the raw price for non-PERCENT notation", () => {
@@ -223,7 +240,22 @@ describe("detectReconciliationFlags for PERCENT bonds", () => {
   });
 
   it("detectReconciliationFlags raises nothing for a USD bond the bank prices in EUR", () => {
-    expect(detectReconciliationFlags(usdBond)).toEqual([]);
+    expect(detectReconciliationFlags(bankPricedInAcBond)).toEqual([]);
+  });
+
+  it("detectReconciliationFlags names a currency mismatch when the ratio equals the purchase FX rate", () => {
+    const flags = detectReconciliationFlags(usdQuotedBond, usdToEur);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toContain("CURRENCY MISMATCH");
+  });
+
+  it("detectReconciliationFlags keeps COST BASIS SUSPECT when no purchase FX rate is known", () => {
+    expect(detectReconciliationFlags(usdQuotedBond)[0]).toContain("COST BASIS SUSPECT");
+  });
+
+  it("detectReconciliationFlags keeps COST BASIS SUSPECT when the FX rate does not explain the ratio", () => {
+    const flags = detectReconciliationFlags(usdQuotedBond, { ...usdToEur, rate: 0.5 });
+    expect(flags[0]).toContain("COST BASIS SUSPECT");
   });
 
   it("detectReconciliationFlags still flags a bond whose cost basis is broken", () => {

@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiClient } from "../api/client.js";
 import type { InvestmentV2, PageableInvestmentV2List, PageableInvestmentList } from "../api/types.js";
 import { formatCurrency, formatDate, formatPercent, formatTable } from "../util/format.js";
+import { fetchPurchaseFx, fxExplainsRatio, fxMismatchFlag, type PurchaseFx } from "./bond-fx.js";
 
 const HOLDING_HEADERS = [
   "ID", "Name", "ISIN", "Type", "Notation", "Lots", "Quote",
@@ -123,7 +124,7 @@ export function reconciliationRow(inv: InvestmentV2): string[] {
   ];
 }
 
-export function detectReconciliationFlags(inv: InvestmentV2): string[] {
+export function detectReconciliationFlags(inv: InvestmentV2, fx?: PurchaseFx): string[] {
   const lotsRatio = bankRatio(inv.numberOfLots, inv.numberOfLotsFromBank);
   const ratio = priceRatio(inv);
   const label = `"${inv.name ?? inv.id}" (${inv.isin ?? "no ISIN"})`;
@@ -135,7 +136,9 @@ export function detectReconciliationFlags(inv: InvestmentV2): string[] {
     );
   }
 
-  if (!isDeviating(lotsRatio, 0.001) && isDeviating(ratio, 0.05)) {
+  if (!isDeviating(lotsRatio, 0.001) && isDeviating(ratio, 0.05) && fx && fxExplainsRatio(ratio, fx)) {
+    flags.push(fxMismatchFlag(label, ratio, fx));
+  } else if (!isDeviating(lotsRatio, 0.001) && isDeviating(ratio, 0.05)) {
     flags.push(
       `⚠ COST BASIS SUSPECT: ${label} reconciles on lots but the purchase price is ${inv.purchasePrice} against the bank's ${inv.purchasePriceFromBank} (ratio ${ratio}). The holding is intact; the cost basis is not.`
     );
@@ -186,8 +189,9 @@ export function registerInvestmentTools(
         }
 
         const flags: string[] = [];
+        const purchaseFx = await Promise.all(investments.map((inv) => fetchPurchaseFx(client, inv)));
 
-        for (const inv of investments) {
+        for (const [index, inv] of investments.entries()) {
           const quote = inv.quoteAndValuation?.quote?.last;
           const plPercent = inv.quoteAndValuation?.returnOnInvestmentInPercent;
 
@@ -203,7 +207,7 @@ export function registerInvestmentTools(
             );
           }
 
-          flags.push(...detectReconciliationFlags(inv));
+          flags.push(...detectReconciliationFlags(inv, purchaseFx[index]));
         }
 
         const lines = [

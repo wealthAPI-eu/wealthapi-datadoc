@@ -102,6 +102,7 @@ export interface InvestmentV2 {
   quoteAndValuation?: InvestmentQuoteAndValuation;
   depotId?: number;
   accountName?: string;
+  timestamps?: { createdAt?: string; updatedAt?: string };
 }
 
 export interface PageableInvestmentV2List {
