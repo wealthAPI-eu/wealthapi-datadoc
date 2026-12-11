@@ -1,0 +1,19 @@
+datadoc 0.5.1
+=============
+
+What is fixed
+-------------
+get_investments no longer flags bonds as COST BASIS SUSPECT when the
+cost basis is correct (WAPI-13151).
+
+- Bonds with PERCENT notation: our purchase price is now multiplied
+  by 100 before it is compared with the bank price, which is in percent.
+- Bonds in a foreign currency: the check uses the purchase price in
+  the bond currency or in the account currency, whichever matches the
+  bank price.
+- The reconciliation table and the flag use the same ratio.
+- HOLDING MISMATCH and the "collapsed cost basis" flag are unchanged.
+
+Other
+-----
+- The code now lives on GitHub: github.com/wealthAPI-eu/wealthapi-datadoc

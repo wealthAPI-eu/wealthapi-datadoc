@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.2",
   "name": "wealthapi-datadoc",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "MCP server for TWROR performance investigation on the Rentablo/wealthAPI platform",
   "author": {
     "name": "Belkacem Berchiche",
