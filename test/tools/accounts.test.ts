@@ -3,7 +3,7 @@ import { connectionLabel, syncRow } from "../../src/tools/accounts.js";
 import type { Account } from "../../src/api/types.js";
 
 const linkedDepot: Account = {
-  id: 3392307,
+  id: 1000001,
   name: "Depot",
   type: "01_depot",
   bankName: "Trade Republic",
@@ -16,7 +16,7 @@ const linkedDepot: Account = {
   initialBalanceDate: "2023-02-01T00:00:00Z",
 };
 
-const manualDepot: Account = { id: 4157414, name: "Manual", type: "01_depot" };
+const manualDepot: Account = { id: 1000002, name: "Manual", type: "01_depot" };
 
 describe("connectionLabel", () => {
   it("connectionLabel returns the bank connection type for a linked account", () => {
@@ -46,6 +46,6 @@ describe("syncRow", () => {
   });
 
   it("syncRow prints dashes for a manual account", () => {
-    expect(syncRow(manualDepot)).toEqual(["4157414", "—", "manual", "—", "—", "—", "—", "—", "—"]);
+    expect(syncRow(manualDepot)).toEqual(["1000002", "—", "manual", "—", "—", "—", "—", "—", "—"]);
   });
 });

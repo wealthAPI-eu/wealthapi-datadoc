@@ -9,7 +9,7 @@ const atosBuy: Booking = {
   numberOfLots: 0.0018,
   securityPrice: 45000,
   amount: 81,
-  investment: { id: 22285215, name: "ATOS SE", isin: "FR001400X2S4" },
+  investment: { id: 2000002, name: "ATOS SE", isin: "FR001400X2S4" },
 };
 
 const reverseSplit: SplitExecution = {

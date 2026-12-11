@@ -1,8 +1,6 @@
 datadoc 0.5.0
 =============
 
-This release closes the open points from Finanzfluss (WAPI-12532).
-
 Full series instead of the last rows
 ------------------------------------
 These tools used to show only the last 10 to 20 data points. They now

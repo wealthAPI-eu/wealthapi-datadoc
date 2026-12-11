@@ -3,7 +3,7 @@ import { emptyPerformanceMessage, performanceBody, performanceRow } from "../../
 import type { PerformanceRequest } from "../../src/tools/performance.js";
 
 const request: PerformanceRequest = {
-  accountIds: [6187121],
+  accountIds: [1000003],
   startDate: "2024-01-01",
   interval: "month",
   includeCash: true,
