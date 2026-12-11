@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   const server = new McpServer(
     {
       name: "wealthapi-datadoc",
-      version: "0.5.1",
+      version: "0.5.2",
     },
     {
       instructions: INSTRUCTIONS,

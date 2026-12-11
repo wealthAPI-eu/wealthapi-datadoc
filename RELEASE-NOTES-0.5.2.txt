@@ -1,0 +1,20 @@
+datadoc 0.5.2
+=============
+
+What is fixed
+-------------
+get_investments names the real problem for bonds in a foreign
+currency (WAPI-13151).
+
+0.5.1 fixed the false COST BASIS SUSPECT flag for EUR bonds. USD bonds
+stored in EUR were still flagged. Their price ratio is not a cost
+basis error: it equals the USD to EUR rate on the purchase date.
+
+- For these bonds the tool now looks up that rate.
+- If it explains the ratio, the flag is CURRENCY MISMATCH instead of
+  COST BASIS SUSPECT. It shows the rate and the date.
+- The flag explains that the foreign quote is used with FX rate 1, so
+  market value and P&L are likely off. Check the bank import, not
+  the bookings.
+- If no rate is found, or the rate does not explain the ratio, the
+  flag stays COST BASIS SUSPECT.
