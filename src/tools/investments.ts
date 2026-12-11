@@ -37,6 +37,28 @@ function bankRatio(ours?: number, fromBank?: number): string {
   return (fromBank / ours).toFixed(4);
 }
 
+function bankUnitScale(inv: InvestmentV2): number {
+  return inv.quoteNotation === "PERCENT" ? 100 : 1;
+}
+
+function inBankUnit(price: number | undefined, scale: number): number | undefined {
+  return price === undefined || price === null ? undefined : price * scale;
+}
+
+function closestToOne(ratios: string[]): string {
+  return ratios.reduce((best, r) =>
+    Math.abs(Number(r) - 1) < Math.abs(Number(best) - 1) ? r : best
+  );
+}
+
+export function priceRatio(inv: InvestmentV2): string {
+  const scale = bankUnitScale(inv);
+  const ratios = [inv.purchasePrice, inv.purchasePriceAC]
+    .map((price) => bankRatio(inBankUnit(price, scale), inv.purchasePriceFromBank))
+    .filter((ratio) => ratio !== EMPTY);
+  return ratios.length === 0 ? EMPTY : closestToOne(ratios);
+}
+
 function isDeviating(ratio: string, tolerance: number): boolean {
   if (ratio === EMPTY) return false;
   return Math.abs(Number(ratio) - 1) > tolerance;
@@ -97,13 +119,13 @@ export function reconciliationRow(inv: InvestmentV2): string[] {
     bankRatio(inv.numberOfLots, inv.numberOfLotsFromBank),
     emptyOrValue(inv.purchasePrice),
     emptyOrValue(inv.purchasePriceFromBank),
-    bankRatio(inv.purchasePrice, inv.purchasePriceFromBank),
+    priceRatio(inv),
   ];
 }
 
 export function detectReconciliationFlags(inv: InvestmentV2): string[] {
   const lotsRatio = bankRatio(inv.numberOfLots, inv.numberOfLotsFromBank);
-  const priceRatio = bankRatio(inv.purchasePrice, inv.purchasePriceFromBank);
+  const ratio = priceRatio(inv);
   const label = `"${inv.name ?? inv.id}" (${inv.isin ?? "no ISIN"})`;
   const flags: string[] = [];
 
@@ -113,9 +135,9 @@ export function detectReconciliationFlags(inv: InvestmentV2): string[] {
     );
   }
 
-  if (!isDeviating(lotsRatio, 0.001) && isDeviating(priceRatio, 0.05)) {
+  if (!isDeviating(lotsRatio, 0.001) && isDeviating(ratio, 0.05)) {
     flags.push(
-      `⚠ COST BASIS SUSPECT: ${label} reconciles on lots but the purchase price is ${inv.purchasePrice} against the bank's ${inv.purchasePriceFromBank} (ratio ${priceRatio}). The holding is intact; the cost basis is not.`
+      `⚠ COST BASIS SUSPECT: ${label} reconciles on lots but the purchase price is ${inv.purchasePrice} against the bank's ${inv.purchasePriceFromBank} (ratio ${ratio}). The holding is intact; the cost basis is not.`
     );
   }
 
@@ -190,7 +212,7 @@ export function registerInvestmentTools(
           formatTable(HOLDING_HEADERS, investments.map(holdingRow)),
           "",
           "--- BANK RECONCILIATION ---",
-          `Ratios are bank value / our value. ${EMPTY} means the bank delivered no value, which is normal for manual depots and is not a fault.`,
+          `Ratios are bank value / our value. The price ratio puts our price in the bank's unit (x100 for PERCENT notation) and uses the closer of the investment-currency and account-currency price. ${EMPTY} means the bank delivered no value, which is normal for manual depots and is not a fault.`,
           "",
           formatTable(RECONCILIATION_HEADERS, investments.map(reconciliationRow)),
           "",
