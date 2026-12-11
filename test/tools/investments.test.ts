@@ -9,7 +9,7 @@ import {
 import type { InvestmentV2 } from "../../src/api/types.js";
 
 const diginex: InvestmentV2 = {
-  id: 22083438,
+  id: 2000001,
   name: "DIGINEX",
   isin: "VGG2118M1096",
   type: "11_stock",
@@ -28,7 +28,7 @@ const diginex: InvestmentV2 = {
 };
 
 const healthy: InvestmentV2 = {
-  id: 22537318,
+  id: 2000003,
   name: "Voestalpine",
   isin: "AT0000937503",
   type: "11_stock",
@@ -65,7 +65,7 @@ describe("holdingRow", () => {
 
 const usdHolding: InvestmentV2 = {
   ...healthy,
-  id: 26702380,
+  id: 2000004,
   name: "Apple",
   currency: "USD",
   tickerSymbol: "US0378331005__USD@XNAS",
@@ -114,7 +114,7 @@ describe("quoteRow", () => {
 describe("reconciliationRow", () => {
   it("renders the bank lots and price next to ours", () => {
     expect(reconciliationRow(diginex)).toEqual([
-      "22083438", "DIGINEX", "2108", "2108", "1.0000", "0.456", "7.602424", "16.6720",
+      "2000001", "DIGINEX", "2108", "2108", "1.0000", "0.456", "7.602424", "16.6720",
     ]);
   });
 

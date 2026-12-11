@@ -90,7 +90,7 @@ describe("getAnonymous", () => {
     return new ApiClient({
       getCurrentUserToken: () => userToken,
       getAdminToken: async () => "admin-token",
-      getImpersonationHeaders: () => ({ "X-On-Behalf-Of-User": "503389" }),
+      getImpersonationHeaders: () => ({ "X-On-Behalf-Of-User": "100001" }),
     } as unknown as AuthManager);
   }
 

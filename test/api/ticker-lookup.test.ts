@@ -78,9 +78,9 @@ describe("resolveTickers", () => {
     const captured: Record<string, unknown> = {};
     const client = clientReturning([], captured);
 
-    await resolveTickers(client, undefined, [7335642]);
+    await resolveTickers(client, undefined, [1000004]);
 
-    expect(captured.depotId).toEqual([7335642]);
+    expect(captured.depotId).toEqual([1000004]);
   });
 
   it("resolveTickers includes historic positions", async () => {
